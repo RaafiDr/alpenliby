@@ -1,0 +1,92 @@
+<x-admin-layout>
+    <x-slot name="header">
+        <h1 class="text-lg font-semibold text-slate-900">Katalog Buku</h1>
+    </x-slot>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <form method="GET" action="{{ route('admin.books.index') }}" class="flex flex-wrap items-center gap-2">
+                <input
+                    type="text"
+                    name="search"
+                    value="{{ $search }}"
+                    placeholder="Cari judul, pengarang, ISBN..."
+                    class="rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                />
+                <select name="category_id" class="rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <option value="">Semua Kategori</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected($selectedCategoryId === $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+                <x-secondary-button type="submit">Filter</x-secondary-button>
+            </form>
+
+            <a href="{{ route('admin.books.create') }}" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
+                + Tambah Buku
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3">Cover &amp; Judul</th>
+                        <th class="px-4 py-3">ISBN / No. Panggil</th>
+                        <th class="px-4 py-3">Kategori</th>
+                        <th class="px-4 py-3">Eksemplar</th>
+                        <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($books as $book)
+                        <tr>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-3">
+                                    @if ($book->coverDisplayUrl())
+                                        <img
+                                            src="{{ $book->coverDisplayUrl() }}"
+                                            alt="{{ $book->title }}"
+                                            class="h-12 w-9 rounded object-cover border border-slate-200 shrink-0"
+                                        />
+                                    @else
+                                        <span class="inline-flex h-12 w-9 items-center justify-center rounded bg-sky-50 border border-sky-100 text-[10px] font-bold text-sky-700 shrink-0">
+                                            BK
+                                        </span>
+                                    @endif
+                                    <div>
+                                        <a href="{{ route('admin.books.show', $book) }}" class="font-medium text-indigo-600 hover:text-indigo-800">
+                                            {{ $book->title }}
+                                        </a>
+                                        <div class="text-xs text-slate-500">{{ $book->author ?: '-' }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 text-xs text-slate-600">
+                                <div>{{ $book->isbn ?: '-' }}</div>
+                                <div>{{ $book->call_number ?: '-' }}</div>
+                            </td>
+                            <td class="px-4 py-3">{{ $book->category?->name ?? '-' }}</td>
+                            <td class="px-4 py-3">
+                                <span class="font-medium text-emerald-700">{{ $book->available_copies_count }}</span>
+                                <span class="text-slate-500">/ {{ $book->copies_count }} tersedia</span>
+                            </td>
+                            <td class="px-4 py-3 text-right space-x-2">
+                                <a href="{{ route('admin.books.show', $book) }}" class="text-slate-600 hover:text-slate-900 font-medium">Kelola Eksemplar</a>
+                                <a href="{{ route('admin.books.edit', $book) }}" class="text-indigo-600 hover:text-indigo-800 font-medium">Ubah</a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="px-4 py-6 text-center text-slate-500">Belum ada buku di katalog.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            {{ $books->links() }}
+        </div>
+    </div>
+</x-admin-layout>

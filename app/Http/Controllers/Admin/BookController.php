@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\MovementType;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BookRequest;
+use App\Models\ActivityLog;
+use App\Models\Book;
+use App\Models\BookCopy;
+use App\Models\Category;
+use App\Models\Shelf;
+use App\Services\CodeGenerator;
+use App\Services\MovementLogger;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class BookController extends Controller
+{
+    public function __construct(
+        private readonly CodeGenerator $codeGenerator,
+        private readonly MovementLogger $movementLogger,
+    ) {}
+
+    /**
+     * Display a listing of books with copy counts.
+     */
+    public function index(Request $request): View
+    {
+        $search = $request->string('search')->trim()->value();
+        $categoryId = $request->integer('category_id');
+
+        $books = Book::query()
+            ->with('category')
+            ->withCount(['copies', 'availableCopies'])
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($subQuery) use ($search): void {
+                    $subQuery->where('title', 'like', "%{$search}%")
+                        ->orWhere('author', 'like', "%{$search}%")
+                        ->orWhere('isbn', 'like', "%{$search}%");
+                });
+            })
+            ->when($categoryId > 0, function ($query) use ($categoryId): void {
+                $query->where('category_id', $categoryId);
+            })
+            ->orderBy('title')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.books.index', [
+            'books' => $books,
+            'categories' => Category::query()->orderBy('name')->get(),
+            'search' => $search,
+            'selectedCategoryId' => $categoryId,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a new book.
+     */
+    public function create(): View
+    {
+        return view('admin.books.create', [
+            'categories' => Category::query()->orderBy('name')->get(),
+            'shelves' => Shelf::query()->where('is_active', true)->orderBy('code')->get(),
+        ]);
+    }
+
+    /**
+     * Store a newly created book and optional initial physical copies.
+     */
+    public function store(BookRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $initialCopies = (int) ($validated['initial_copies'] ?? 1);
+        $shelfId = $validated['shelf_id'] ?? null;
+        $shelf = $shelfId !== null ? Shelf::query()->find($shelfId) : null;
+        $actor = $request->user();
+
+        $attributes = collect($validated)->except(['initial_copies', 'shelf_id', 'cover', 'remove_cover'])->all();
+        if ($request->hasFile('cover')) {
+            $attributes['cover_url'] = $request->file('cover')->store('covers', 'public');
+        }
+
+        $book = DB::transaction(function () use ($attributes, $initialCopies, $shelf, $actor): Book {
+            $book = Book::query()->create($attributes);
+
+            for ($i = 0; $i < $initialCopies; $i++) {
+                $copy = BookCopy::query()->create([
+                    'book_id' => $book->id,
+                    'barcode' => $this->codeGenerator->generateCopyBarcode($book),
+                    'qr_token' => $this->codeGenerator->generateQrToken(),
+                    'shelf_id' => $shelf?->id,
+                ]);
+
+                $this->movementLogger->record($copy, MovementType::Masuk, $actor, $shelf, note: 'Eksemplar awal saat input buku.');
+            }
+
+            return $book;
+        });
+
+        ActivityLog::record('book.created', "Menambahkan buku \"{$book->title}\" beserta {$initialCopies} eksemplar.");
+
+        return redirect()
+            ->route('admin.books.show', $book)
+            ->with('status', 'Buku dan eksemplar berhasil ditambahkan.');
+    }
+
+    /**
+     * Display the book detail, copies, barcode/QR previews, and movement card.
+     */
+    public function show(Book $book): View
+    {
+        $book->load([
+            'category',
+            'copies.shelf',
+            'copies.movements' => fn ($query) => $query->with(['fromShelf', 'toShelf', 'user', 'member'])->limit(20),
+        ]);
+
+        return view('admin.books.show', [
+            'book' => $book,
+            'shelves' => Shelf::query()->where('is_active', true)->orderBy('code')->get(),
+            'codeGenerator' => $this->codeGenerator,
+        ]);
+    }
+
+    /**
+     * Show the form for editing the specified book.
+     */
+    public function edit(Book $book): View
+    {
+        return view('admin.books.edit', [
+            'book' => $book,
+            'categories' => Category::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Update the specified book.
+     */
+    public function update(BookRequest $request, Book $book): RedirectResponse
+    {
+        $validated = $request->validated();
+        $attributes = collect($validated)->except(['initial_copies', 'shelf_id', 'cover', 'remove_cover'])->all();
+
+        if ($request->boolean('remove_cover')) {
+            $this->deleteStoredCover($book->cover_url);
+            $attributes['cover_url'] = null;
+        } elseif ($request->hasFile('cover')) {
+            $this->deleteStoredCover($book->cover_url);
+            $attributes['cover_url'] = $request->file('cover')->store('covers', 'public');
+        } elseif (array_key_exists('cover_url', $attributes) && $attributes['cover_url'] !== $book->cover_url) {
+            if (($attributes['cover_url'] ?? '') !== '') {
+                $this->deleteStoredCover($book->cover_url);
+            } else {
+                unset($attributes['cover_url']);
+            }
+        }
+
+        $book->update($attributes);
+
+        ActivityLog::record('book.updated', "Memperbarui data buku \"{$book->title}\".");
+
+        return redirect()
+            ->route('admin.books.show', $book)
+            ->with('status', 'Data buku berhasil diperbarui.');
+    }
+
+    /**
+     * Delete a locally stored cover file from the public disk.
+     */
+    private function deleteStoredCover(?string $coverPath): void
+    {
+        $path = trim((string) $coverPath);
+        if ($path === '' || str_starts_with($path, 'http')) {
+            return;
+        }
+
+        $disk = Storage::disk('public');
+        if ($disk->exists($path)) {
+            $disk->delete($path);
+        }
+    }
+
+    /**
+     * Soft-delete the specified book.
+     */
+    public function destroy(Book $book): RedirectResponse
+    {
+        $title = $book->title;
+        $book->delete();
+
+        ActivityLog::record('book.deleted', "Menghapus buku \"{$title}\" (soft delete).");
+
+        return redirect()
+            ->route('admin.books.index')
+            ->with('status', 'Buku berhasil dihapus (soft delete).');
+    }
+
+    /**
+     * Generate batch 50x25mm PDF labels for all active copies of a book.
+     */
+    public function labelsPdf(Book $book): Response
+    {
+        $copies = $book->copies()->with(['book', 'shelf'])->get();
+
+        if ($copies->isEmpty()) {
+            abort(404, 'Buku belum memiliki eksemplar.');
+        }
+
+        $items = $copies->map(function (BookCopy $copy): array {
+            $qrUrl = route('public.copy.show', $copy->qr_token);
+
+            return [
+                'copy' => $copy,
+                'barcodeUri' => $this->codeGenerator->barcodeDataUri($copy->barcode),
+                'qrUri' => $this->codeGenerator->qrDataUri($qrUrl, 75),
+            ];
+        });
+
+        BookCopy::query()
+            ->whereIn('id', $copies->pluck('id'))
+            ->update(['label_printed_at' => now()]);
+
+        $pdf = Pdf::loadView('pdf.book-labels', ['items' => $items])
+            ->setPaper([0, 0, 141.73, 70.87]);
+
+        return $pdf->stream("label-buku-{$book->id}.pdf");
+    }
+}
