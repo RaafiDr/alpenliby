@@ -16,6 +16,18 @@ class MemberTypeRequest extends FormRequest
     }
 
     /**
+     * Normalize code prefix before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code_prefix')) {
+            $this->merge([
+                'code_prefix' => strtoupper(trim((string) $this->input('code_prefix'))),
+            ]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -24,6 +36,7 @@ class MemberTypeRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:50'],
+            'code_prefix' => ['required', 'string', 'min:2', 'max:10', 'alpha_num'],
             'max_loans' => ['required', 'integer', 'min:1', 'max:100'],
             'loan_days' => ['required', 'integer', 'min:1', 'max:365'],
             'max_renewals' => ['required', 'integer', 'min:0', 'max:10'],

@@ -15,6 +15,7 @@
                 <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
                         <th class="px-4 py-3">Nama</th>
+                        <th class="px-4 py-3">Prefix Kode</th>
                         <th class="px-4 py-3">Maks. Buku</th>
                         <th class="px-4 py-3">Durasi Pinjam</th>
                         <th class="px-4 py-3">Maks. Perpanjang</th>
@@ -28,6 +29,11 @@
                     @forelse ($memberTypes as $type)
                         <tr>
                             <td class="px-4 py-3 font-medium text-slate-900">{{ $type->name }}</td>
+                            <td class="px-4 py-3">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-mono text-xs font-semibold text-slate-800">
+                                    {{ $type->resolvedCodePrefix() }}
+                                </span>
+                            </td>
                             <td class="px-4 py-3">{{ $type->max_loans }} buku</td>
                             <td class="px-4 py-3">{{ $type->loan_days }} hari</td>
                             <td class="px-4 py-3">{{ $type->max_renewals }} kali</td>
@@ -45,7 +51,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-6 text-center text-slate-500">Belum ada jenis anggota.</td>
+                            <td colspan="9" class="px-4 py-6 text-center text-slate-500">Belum ada jenis anggota.</td>
                         </tr>
                     @endforelse
                 </tbody>

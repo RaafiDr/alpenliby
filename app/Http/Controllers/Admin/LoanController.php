@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\ReturnStatus;
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\BookCopy;
+use App\Models\LibrarySetting;
 use App\Models\Loan;
 use App\Models\LoanItem;
 use App\Models\Member;
 use App\Services\DueDateCalculator;
 use App\Services\LoanService;
+use App\Services\MemberNotifier;
 use App\Services\RenewalService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use DomainException;
@@ -24,19 +27,27 @@ class LoanController extends Controller
         private readonly LoanService $loanService,
         private readonly DueDateCalculator $dueDateCalculator,
         private readonly RenewalService $renewalService,
+        private readonly MemberNotifier $memberNotifier,
     ) {}
 
     /**
-     * Display active, overdue, or all loan items.
+     * Display active, due-soon (H-2), overdue, or all loan items.
      */
     public function index(Request $request): View
     {
         $filter = $request->string('filter', 'active')->value();
         $search = $request->string('search')->trim()->value();
+        $dueReminderDays = max(1, (int) (LibrarySetting::getValue('due_reminder_days', '2') ?? '2'));
+        $whatsappGatewayConfigured = trim((string) (LibrarySetting::getValue('whatsapp_api_token', '') ?? '')) !== '';
 
         $items = LoanItem::query()
             ->with(['loan.member.memberType', 'copy.book'])
             ->when($filter === 'active', fn ($q) => $q->where('return_status', ReturnStatus::Dipinjam->value))
+            ->when(
+                $filter === 'due_soon',
+                fn ($q) => $q->where('return_status', ReturnStatus::Dipinjam->value)
+                    ->whereBetween('due_date', [today()->toDateString(), today()->addDays($dueReminderDays)->toDateString()]),
+            )
             ->when($filter === 'overdue', fn ($q) => $q->where('return_status', ReturnStatus::Dipinjam->value)->whereDate('due_date', '<', today()))
             ->when($filter === 'returned', fn ($q) => $q->where('return_status', '!=', ReturnStatus::Dipinjam->value))
             ->when($search !== '', function ($q) use ($search): void {
@@ -58,6 +69,8 @@ class LoanController extends Controller
             'items' => $items,
             'filter' => $filter,
             'search' => $search,
+            'dueReminderDays' => $dueReminderDays,
+            'whatsappGatewayConfigured' => $whatsappGatewayConfigured,
         ]);
     }
 
@@ -156,6 +169,31 @@ class LoanController extends Controller
             'status',
             "Perpanjangan berhasil. Jatuh tempo baru: {$renewed->due_date?->format('d/m/Y')}.",
         );
+    }
+
+    /**
+     * Send an immediate due-date reminder via WhatsApp Gateway for an active loan item.
+     */
+    public function sendWhatsappReminder(LoanItem $item): RedirectResponse
+    {
+        $item->load(['loan.member', 'copy.book']);
+        $member = $item->loan?->member;
+
+        if ($member === null || ! $item->isActive()) {
+            return back()->withErrors(['whatsapp' => 'Item pinjaman sudah tidak aktif atau data anggota tidak ditemukan.']);
+        }
+
+        $bookTitle = $item->copy?->book?->title ?? $item->copy?->barcode ?? '-';
+        $daysLeft = (int) today()->diffInDays($item->due_date, false);
+        $message = MemberNotifier::buildDueReminderMessage($member, $bookTitle, $item->due_date, $daysLeft);
+
+        if (! $this->memberNotifier->sendWhatsapp($member, 'Pengingat Jatuh Tempo', $message)) {
+            return back()->withErrors(['whatsapp' => 'Gagal mengirim WA otomatis. Pastikan nomor WA anggota terisi dan API Token WhatsApp Gateway di Pengaturan sudah valid.']);
+        }
+
+        ActivityLog::record('reminder.whatsapp_sent', "Mengirim pengingat WA jatuh tempo ke {$member->name} ({$member->member_code}).");
+
+        return back()->with('status', "Pengingat WhatsApp berhasil dikirim ke {$member->name}.");
     }
 
     /**

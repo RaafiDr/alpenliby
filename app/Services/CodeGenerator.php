@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Member;
+use App\Models\MemberType;
 use Picqer\Barcode\BarcodeGenerator;
 use Picqer\Barcode\BarcodeGeneratorSVG;
 use SimpleSoftwareIO\QrCode\Generator as QrCodeGenerator;
@@ -17,12 +18,13 @@ class CodeGenerator
     ) {}
 
     /**
-     * Generate the next unique member code for the given year.
+     * Generate the next unique member code for the given year and member type.
      */
-    public function generateMemberCode(?int $year = null): string
+    public function generateMemberCode(?int $year = null, ?MemberType $memberType = null): string
     {
         $targetYear = $year ?? now()->year;
-        $prefix = "AG-{$targetYear}-";
+        $codePrefix = $memberType?->resolvedCodePrefix() ?? 'AG';
+        $prefix = "{$codePrefix}-{$targetYear}-";
 
         $latest = Member::withTrashed()
             ->where('member_code', 'like', "{$prefix}%")

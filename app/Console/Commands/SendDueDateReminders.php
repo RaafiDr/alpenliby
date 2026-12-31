@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Enums\ReturnStatus;
+use App\Models\ActivityLog;
+use App\Models\LibrarySetting;
 use App\Models\LoanItem;
 use App\Services\MemberNotifier;
 use Illuminate\Console\Command;
@@ -14,26 +16,30 @@ class SendDueDateReminders extends Command
      *
      * @var string
      */
-    protected $signature = 'library:send-due-reminders';
+    protected $signature = 'library:send-due-reminders {--days= : Override jumlah hari sebelum jatuh tempo (default dari pengaturan H-2)}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Kirim pengingat H-1 sebelum jatuh tempo kepada anggota';
+    protected $description = 'Kirim pengingat jatuh tempo (default H-2) kepada anggota via Email atau WhatsApp Gateway';
 
     /**
      * Execute the console command.
      */
     public function handle(MemberNotifier $notifier): int
     {
-        $tomorrow = today()->addDay();
+        $configuredDays = (int) (LibrarySetting::getValue('due_reminder_days', '2') ?? '2');
+        $daysOption = $this->option('days');
+        $daysBefore = max(1, $daysOption !== null && $daysOption !== '' ? (int) $daysOption : $configuredDays);
+
+        $targetDate = today()->addDays($daysBefore);
 
         $items = LoanItem::query()
             ->with(['loan.member', 'copy.book'])
             ->where('return_status', ReturnStatus::Dipinjam->value)
-            ->whereDate('due_date', $tomorrow->toDateString())
+            ->whereDate('due_date', $targetDate->toDateString())
             ->get();
 
         $sent = 0;
@@ -48,14 +54,23 @@ class SendDueDateReminders extends Command
             $titles = $memberItems
                 ->map(fn (LoanItem $item): string => $item->copy?->book?->title ?? $item->copy?->barcode ?? '-')
                 ->unique()
-                ->implode(', ');
+                ->implode("\n- ");
 
-            if ($notifier->send($member, 'Pengingat Jatuh Tempo', "Buku berikut akan jatuh tempo pada {$tomorrow->format('d/m/Y')}: {$titles}. Mohon kembalikan tepat waktu.")) {
+            $message = MemberNotifier::buildDueReminderMessage($member, $titles, $targetDate, $daysBefore);
+
+            if ($notifier->send($member, "Pengingat Jatuh Tempo (H-{$daysBefore})", $message)) {
                 $sent++;
             }
         }
 
-        $this->info("Pengingat jatuh tempo H-1 terkirim untuk {$sent} anggota.");
+        if ($sent > 0) {
+            ActivityLog::record(
+                'reminder.due_sent',
+                "Pengingat jatuh tempo H-{$daysBefore} terkirim untuk {$sent} anggota.",
+            );
+        }
+
+        $this->info("Pengingat jatuh tempo H-{$daysBefore} terkirim untuk {$sent} anggota.");
 
         return self::SUCCESS;
     }

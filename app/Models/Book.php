@@ -14,14 +14,19 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
+    'inventory_number',
+    'entry_date',
     'isbn',
     'title',
     'author',
+    'publish_city',
     'publisher',
     'year',
     'category_id',
     'call_number',
+    'source',
     'price',
+    'entry_month',
     'description',
     'cover_url',
 ])]
@@ -38,6 +43,7 @@ class Book extends Model
     protected function casts(): array
     {
         return [
+            'entry_date' => 'date',
             'year' => 'integer',
             'price' => 'decimal:2',
         ];
@@ -104,7 +110,7 @@ class Book extends Model
         return route('books.cover', [
             'book' => $this,
             'v' => md5($path),
-        ]);
+        ], false);
     }
 
     /**

@@ -43,13 +43,13 @@
                 background-color: {{ $primaryColor }};
             }
             .logo-badge {
-                width: 8.8mm;
-                height: 8.8mm;
+                width: 7.6mm;
+                height: 7.6mm;
                 background-color: #ffffff;
-                border-radius: 1.4mm;
-                text-align: center;
-                vertical-align: middle;
-                padding: 0.7mm;
+                border-radius: 50%;
+                padding: 0.3mm;
+                line-height: 0;
+                font-size: 0;
             }
             .brand-title {
                 font-size: 7.4pt;
@@ -205,9 +205,9 @@
                 <table>
                     <tr>
                         @if (! empty($logoUri))
-                            <td style="width: 10.5mm; vertical-align: middle; padding-right: 2mm;">
+                            <td style="width: 9.4mm; vertical-align: middle; padding-right: 1.8mm;">
                                 <div class="logo-badge">
-                                    <img src="{{ $logoUri }}" alt="Logo" style="width: 7.4mm; height: 7.4mm; object-fit: contain; display: block; margin: 0 auto;" />
+                                    <img src="{{ $logoUri }}" alt="Logo" style="width: 7.6mm; height: 7.6mm; display: block; border-radius: 50%;" />
                                 </div>
                             </td>
                         @endif

@@ -1,9 +1,39 @@
+@php
+    $staffTypeIds = $memberTypes
+        ->filter(function ($type): bool {
+            $lower = mb_strtolower($type->name);
+            $prefix = $type->resolvedCodePrefix();
+
+            return in_array($prefix, ['GR', 'KR'], true)
+                || str_contains($lower, 'guru')
+                || str_contains($lower, 'pendidik')
+                || str_contains($lower, 'karyawan')
+                || str_contains($lower, 'pegawai')
+                || str_contains($lower, 'staf');
+        })
+        ->pluck('id')
+        ->map(fn ($id): int => (int) $id)
+        ->values()
+        ->all();
+
+    $initialTypeId = (int) old('member_type_id', $member->member_type_id);
+@endphp
+
 <x-admin-layout>
     <x-slot name="header">
         <h1 class="text-lg font-semibold text-slate-900">Ubah Anggota — {{ $member->member_code }}</h1>
     </x-slot>
 
-    <div class="bg-white rounded-xl border border-slate-200 p-6 max-w-3xl">
+    <div
+        class="bg-white rounded-xl border border-slate-200 p-6 max-w-3xl"
+        x-data="{
+            selectedTypeId: {{ $initialTypeId }},
+            staffTypeIds: @js($staffTypeIds),
+            get isStaffType() {
+                return this.staffTypeIds.includes(Number(this.selectedTypeId));
+            }
+        }"
+    >
         <form method="POST" action="{{ route('admin.members.update', $member) }}" enctype="multipart/form-data" class="space-y-4">
             @csrf
             @method('PUT')
@@ -16,9 +46,9 @@
 
                 <div>
                     <x-input-label for="member_type_id" value="Jenis Anggota" />
-                    <select id="member_type_id" name="member_type_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
+                    <select id="member_type_id" name="member_type_id" x-model.number="selectedTypeId" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
                         @foreach ($memberTypes as $type)
-                            <option value="{{ $type->id }}" @selected((int) old('member_type_id', $member->member_type_id) === $type->id)>{{ $type->name }}</option>
+                            <option value="{{ $type->id }}" @selected($initialTypeId === $type->id)>{{ $type->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -58,13 +88,27 @@
                 </div>
 
                 <div>
-                    <x-input-label for="class_name" value="Kelas / Jurusan / Prodi" />
-                    <x-text-input id="class_name" name="class_name" type="text" class="mt-1 block w-full" :value="old('class_name', $member->class_name)" />
+                    <label for="class_name" class="block font-medium text-sm text-gray-700" x-text="isStaffType ? 'Jabatan' : 'Kelas / Jurusan / Prodi'"></label>
+                    <input
+                        id="class_name"
+                        name="class_name"
+                        type="text"
+                        value="{{ old('class_name', $member->class_name) }}"
+                        :placeholder="isStaffType ? 'Contoh: Guru Matematika / Staf TU' : 'Contoh: X.1 / XI IPA 2'"
+                        class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
+                    />
                 </div>
 
-                <div>
+                <div x-show="!isStaffType" x-cloak>
                     <x-input-label for="academic_year" value="Tahun Ajaran" />
-                    <x-text-input id="academic_year" name="academic_year" type="text" class="mt-1 block w-full" :value="old('academic_year', $member->academic_year)" />
+                    <input
+                        id="academic_year"
+                        name="academic_year"
+                        type="text"
+                        value="{{ old('academic_year', $member->academic_year) }}"
+                        :disabled="isStaffType"
+                        class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
+                    />
                 </div>
 
                 <div>

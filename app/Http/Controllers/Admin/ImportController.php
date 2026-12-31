@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ImportType;
+use App\Exports\BookRegisterExport;
 use App\Exports\LibraryDataExport;
 use App\Http\Controllers\Controller;
 use App\Models\ImportLog;
+use App\Services\BrandingService;
 use App\Services\ExportService;
 use App\Services\ImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -23,6 +26,7 @@ class ImportController extends Controller
     public function __construct(
         private readonly ImportService $importService,
         private readonly ExportService $exportService,
+        private readonly BrandingService $brandingService,
     ) {}
 
     /**
@@ -161,6 +165,35 @@ class ImportController extends Controller
             abort(404, 'Template impor tidak tersedia.');
         }
 
+        if ($importType === ImportType::Buku) {
+            $branding = $this->brandingService->get();
+            $institutionName = trim((string) ($branding['subtitle'] ?: $branding['name']));
+            $sampleRows = collect([
+                [
+                    1,
+                    '001/'.now()->year,
+                    now()->locale('id')->translatedFormat('l, d F Y'),
+                    'Bintang',
+                    'Tere Liye',
+                    'Jakarta',
+                    'Sabak Grip Nusantara',
+                    2025,
+                    '9786239726294',
+                    1,
+                    'Pembelian',
+                    105000,
+                    now()->locale('id')->translatedFormat('F'),
+                    '813',
+                    'Novel',
+                ],
+            ]);
+
+            return Excel::download(
+                new BookRegisterExport($sampleRows, $institutionName, now()->year),
+                'template-buku-induk.xlsx',
+            );
+        }
+
         return Excel::download(
             new LibraryDataExport($importType->headings(), collect(), 'Template'),
             "template-{$importType->value}.xlsx",
@@ -168,7 +201,7 @@ class ImportController extends Controller
     }
 
     /**
-     * Read the first worksheet into heading-keyed associative rows.
+     * Read the first worksheet into heading-keyed associative rows, supporting multi-row title headers (e.g. Buku Induk).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -180,16 +213,18 @@ class ImportController extends Controller
             return [];
         }
 
-        $headingRow = $sheet->shift();
-        $headings = collect($headingRow ?? [])
+        $allRows = $sheet->values();
+        $headerRowIndex = $this->detectHeaderRowIndex($allRows);
+        $headingRow = $allRows->get($headerRowIndex, []);
+        $headings = collect($headingRow)
             ->map(fn (mixed $heading): string => trim((string) $heading))
             ->all();
 
         $rows = [];
 
-        foreach ($sheet->values() as $index => $row) {
-            $values = $row instanceof \Illuminate\Support\Collection ? $row->all() : (array) $row;
-            $mapped = ['_row' => $index + 2];
+        foreach ($allRows->slice($headerRowIndex + 1) as $rowIndex => $row) {
+            $values = $row instanceof Collection ? $row->all() : (array) $row;
+            $mapped = ['_row' => $rowIndex + 1];
 
             foreach ($headings as $columnIndex => $heading) {
                 if ($heading === '') {
@@ -207,5 +242,36 @@ class ImportController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * Locate the header row index within the first 10 rows of a worksheet.
+     *
+     * @param  Collection<int, mixed>  $allRows
+     */
+    private function detectHeaderRowIndex(Collection $allRows): int
+    {
+        $knownKeys = [
+            'judul_buku', 'judul', 'no_induk', 'pengarang', 'penerbit', 'isbn', 'no_klasifikasi',
+            'nama', 'jenis_anggota', 'tanggal', 'kode_anggota', 'barcode',
+        ];
+
+        foreach ($allRows->take(10) as $index => $row) {
+            $values = $row instanceof Collection ? $row->all() : (array) $row;
+            $matches = 0;
+
+            foreach ($values as $cell) {
+                $key = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(trim((string) $cell))), '_');
+                if (in_array($key, $knownKeys, true)) {
+                    $matches++;
+                }
+            }
+
+            if ($matches >= 2) {
+                return (int) $index;
+            }
+        }
+
+        return 0;
     }
 }

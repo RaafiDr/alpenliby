@@ -51,6 +51,18 @@ class DashboardController extends Controller
             ->whereDate('due_date', '<', today())
             ->count();
 
+        $settings = LibrarySetting::allWithDefaults();
+        $dueReminderDays = max(1, (int) ($settings['due_reminder_days'] ?? 2));
+        $whatsappGatewayConfigured = trim((string) ($settings['whatsapp_api_token'] ?? '')) !== '';
+
+        $dueSoonItems = LoanItem::query()
+            ->with(['loan.member', 'copy.book'])
+            ->where('return_status', ReturnStatus::Dipinjam->value)
+            ->whereBetween('due_date', [today()->toDateString(), today()->addDays($dueReminderDays)->toDateString()])
+            ->orderBy('due_date')
+            ->limit(6)
+            ->get();
+
         return view('admin.dashboard', [
             'borrowedTodayCount' => LoanItem::query()
                 ->whereHas('loan', fn ($query) => $query->whereDate('loan_date', today()))
@@ -89,7 +101,10 @@ class DashboardController extends Controller
             'staffCount' => User::query()->whereIn('role', ['admin', 'petugas'])->count(),
             'activeStaffCount' => User::query()->whereIn('role', ['admin', 'petugas'])->where('is_active', true)->count(),
             'todayHours' => $todayHours,
-            'settings' => LibrarySetting::allWithDefaults(),
+            'settings' => $settings,
+            'dueReminderDays' => $dueReminderDays,
+            'dueSoonItems' => $dueSoonItems,
+            'whatsappGatewayConfigured' => $whatsappGatewayConfigured,
             'circulationTrend' => $this->buildCirculationTrend(),
             'monthlyLoansTrend' => $this->buildMonthlyLoansTrend(),
             'categoryDistribution' => $this->buildCategoryDistribution($totalBooksCount),

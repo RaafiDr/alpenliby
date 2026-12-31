@@ -33,7 +33,7 @@ enum ImportType: string
     {
         return match ($this) {
             self::Anggota => ['nama', 'nis', 'jenis_anggota', 'email', 'telepon', 'alamat', 'tanggal_daftar', 'tanggal_kadaluarsa', 'kelas', 'tahun_ajaran', 'penanggung_jawab'],
-            self::Buku => ['judul', 'pengarang', 'penerbit', 'isbn', 'tahun', 'kategori', 'rak', 'jumlah_eksemplar', 'harga'],
+            self::Buku => ['no', 'no_induk', 'hari_tanggal', 'judul_buku', 'pengarang', 'kota_terbit', 'penerbit', 'tahun_terbit', 'isbn', 'jumlah', 'sumber', 'harga', 'bulan', 'no_klasifikasi', 'deskripsi'],
             self::Libur => ['tanggal', 'nama', 'jenis'],
             self::PinjamanBerjalan => ['kode_anggota', 'barcode', 'tanggal_pinjam', 'jatuh_tempo'],
             self::KenaikanKelas => [],

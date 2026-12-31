@@ -13,8 +13,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'member_id',
     'visitor_name',
+    'guest_institution',
+    'guest_position',
     'visited_at',
     'purpose',
+    'purpose_note',
     'method',
     'recorded_by',
 ])]
@@ -64,5 +67,31 @@ class Visit extends Model
     public function displayName(): string
     {
         return $this->member?->name ?? $this->visitor_name ?? 'Tamu';
+    }
+
+    /**
+     * Get the displayed purpose text, preferring manual guest notes when present.
+     */
+    public function displayPurpose(): string
+    {
+        $note = trim((string) $this->purpose_note);
+        if ($note !== '') {
+            return $note;
+        }
+
+        return $this->purpose?->label() ?? '-';
+    }
+
+    /**
+     * Get the formatted institution and position label for a guest visit.
+     */
+    public function guestAffiliation(): ?string
+    {
+        $parts = array_filter([
+            trim((string) $this->guest_position),
+            trim((string) $this->guest_institution),
+        ], fn (string $value): bool => $value !== '');
+
+        return $parts !== [] ? implode(' — ', $parts) : null;
     }
 }

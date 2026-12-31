@@ -6,6 +6,10 @@ window.Alpine = Alpine;
 Alpine.data('scannerInput', ({ inputId, autoSubmit = false }) => ({
     cameraOpen: false,
     starting: false,
+    scanningFile: false,
+    insecureContext: false,
+    originUrl: window.location.origin,
+    copiedOrigin: false,
     error: '',
     scanner: null,
 
@@ -21,34 +25,96 @@ Alpine.data('scannerInput', ({ inputId, autoSubmit = false }) => ({
 
     async startCamera() {
         this.error = '';
+        this.insecureContext = false;
         this.cameraOpen = true;
         this.starting = true;
 
         await this.$nextTick();
 
+        if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            this.starting = false;
+            this.insecureContext = true;
+            this.error =
+                'Browser memblokir kamera live karena halaman dibuka lewat HTTP non-localhost. Gunakan HTTPS, aktifkan izin origin di Chrome/Edge, atau gunakan tombol "Scan dari Foto".';
+
+            return;
+        }
+
         try {
             const { Html5Qrcode } = await import('html5-qrcode');
+            const config = { fps: 10, qrbox: { width: 240, height: 240 } };
 
             this.scanner = new Html5Qrcode(`${inputId}-camera`, { verbose: false });
 
-            await this.scanner.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: { width: 240, height: 240 } },
-                (decodedText) => this.applyScan(decodedText),
-                () => undefined,
-            );
+            try {
+                await this.scanner.start(
+                    { facingMode: 'environment' },
+                    config,
+                    (decodedText) => this.applyScan(decodedText),
+                    () => undefined,
+                );
+            } catch (envError) {
+                const cameras = await Html5Qrcode.getCameras();
+                if (!Array.isArray(cameras) || cameras.length === 0) {
+                    throw envError;
+                }
+
+                await this.scanner.start(
+                    cameras[0].id,
+                    config,
+                    (decodedText) => this.applyScan(decodedText),
+                    () => undefined,
+                );
+            }
         } catch (error) {
             this.error =
-                'Kamera tidak dapat diakses. Periksa izin kamera dan pastikan aplikasi dibuka melalui HTTPS.';
-            this.cameraOpen = false;
+                'Kamera tidak dapat diakses. Pastikan kamera terpasang, tidak dipakai aplikasi lain, dan izin kamera di browser sudah diizinkan.';
+            this.scanner = null;
         } finally {
             this.starting = false;
+        }
+    },
+
+    async scanImageFile(event) {
+        const file = event?.target?.files?.[0];
+        if (!file) {
+            return;
+        }
+
+        this.error = '';
+        this.scanningFile = true;
+
+        try {
+            const { Html5Qrcode } = await import('html5-qrcode');
+            const fileScanner = new Html5Qrcode(`${inputId}-file-reader`, { verbose: false });
+            const decodedText = await fileScanner.scanFile(file, false);
+            await fileScanner.clear();
+            this.applyScan(decodedText, true);
+        } catch (error) {
+            this.error = 'QR / barcode tidak terbaca pada gambar. Pastikan foto jelas, terang, dan tidak buram.';
+        } finally {
+            this.scanningFile = false;
+            if (event?.target) {
+                event.target.value = '';
+            }
+        }
+    },
+
+    copyOrigin() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(this.originUrl).then(() => {
+                this.copiedOrigin = true;
+                setTimeout(() => {
+                    this.copiedOrigin = false;
+                }, 2000);
+            }).catch(() => {});
         }
     },
 
     async stopCamera() {
         this.cameraOpen = false;
         this.starting = false;
+        this.insecureContext = false;
 
         const scanner = this.scanner;
         this.scanner = null;
@@ -65,8 +131,8 @@ Alpine.data('scannerInput', ({ inputId, autoSubmit = false }) => ({
         }
     },
 
-    applyScan(decodedText) {
-        if (!this.cameraOpen) {
+    applyScan(decodedText, fromFile = false) {
+        if (!fromFile && !this.cameraOpen) {
             return;
         }
 

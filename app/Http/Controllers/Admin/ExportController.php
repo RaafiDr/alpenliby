@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\BookRegisterExport;
 use App\Exports\LibraryDataExport;
 use App\Http\Controllers\Controller;
+use App\Services\BrandingService;
 use App\Services\ExportService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +17,7 @@ class ExportController extends Controller
 {
     public function __construct(
         private readonly ExportService $exportService,
+        private readonly BrandingService $brandingService,
     ) {}
 
     /**
@@ -43,6 +46,17 @@ class ExportController extends Controller
         $payload = $this->exportService->build($type);
         $extension = $format === 'csv' ? 'csv' : 'xlsx';
         $filename = $type.'-'.now()->format('Ymd-His').'.'.$extension;
+
+        if ($type === 'books' && $format !== 'csv') {
+            $branding = $this->brandingService->get();
+            $institutionName = trim((string) ($branding['subtitle'] ?: $branding['name']));
+
+            return Excel::download(
+                new BookRegisterExport($payload['rows'], $institutionName, now()->year),
+                'buku-induk-'.now()->format('Ymd-His').'.xlsx',
+                ExcelWriter::XLSX,
+            );
+        }
 
         return Excel::download(
             new LibraryDataExport($payload['headings'], $payload['rows'], $payload['title']),

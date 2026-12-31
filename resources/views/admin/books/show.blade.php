@@ -18,13 +18,29 @@
                     </div>
                 @endif
                 <div>
-                    <div class="text-xs font-medium text-indigo-600">{{ $book->category?->name ?? 'Tanpa Kategori' }}</div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-indigo-600">
+                        <span>{{ $book->category?->name ?? 'Tanpa Kategori' }}</span>
+                        @if ($book->inventory_number)
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-semibold">No. Induk: {{ $book->inventory_number }}</span>
+                        @endif
+                    </div>
                     <h2 class="text-2xl font-bold text-slate-900 mt-1">{{ $book->title }}</h2>
-                    <p class="text-sm text-slate-600">{{ $book->author ?: '-' }} &bull; {{ $book->publisher ?: '-' }} {{ $book->year ? "({$book->year})" : '' }}</p>
-                    <div class="mt-2 text-xs text-slate-500 flex flex-wrap gap-4">
+                    <p class="text-sm text-slate-600">
+                        {{ $book->author ?: '-' }} &bull;
+                        {{ collect([$book->publish_city, $book->publisher])->filter()->implode(': ') ?: '-' }}
+                        {{ $book->year ? "({$book->year})" : '' }}
+                    </p>
+                    <div class="mt-2 text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
                         <span>ISBN: {{ $book->isbn ?: '-' }}</span>
-                        <span>No. Panggil: {{ $book->call_number ?: '-' }}</span>
+                        <span>No. Klasifikasi: {{ $book->call_number ?: '-' }}</span>
+                        <span>Sumber: {{ $book->source ?: '-' }}</span>
                         <span>Harga: {{ $book->price !== null ? 'Rp'.number_format((float) $book->price, 0, ',', '.') : '-' }}</span>
+                        @if ($book->entry_date)
+                            <span>Tgl Masuk: {{ $book->entry_date->locale('id')->translatedFormat('l, d F Y') }}</span>
+                        @endif
+                        @if ($book->entry_month)
+                            <span>Bulan: {{ $book->entry_month }}</span>
+                        @endif
                     </div>
                 </div>
             </div>

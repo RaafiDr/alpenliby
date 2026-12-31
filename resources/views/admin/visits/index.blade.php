@@ -73,17 +73,21 @@
                 <h3 class="text-sm font-semibold text-slate-900">Tamu Non-Anggota</h3>
                 <form method="POST" action="{{ route('admin.visits.guest') }}" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @csrf
-                    <div>
+                    <div class="sm:col-span-2">
                         <x-input-label for="visitor_name" value="Nama Tamu" />
-                        <x-text-input id="visitor_name" name="visitor_name" type="text" class="mt-1 block w-full" :value="old('visitor_name')" required placeholder="Nama pengunjung" />
+                        <x-text-input id="visitor_name" name="visitor_name" type="text" class="mt-1 block w-full" :value="old('visitor_name')" required placeholder="Nama lengkap pengunjung" />
                     </div>
                     <div>
-                        <x-input-label for="guest_purpose" value="Keperluan" />
-                        <select id="guest_purpose" name="purpose" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
-                            @foreach ($purposes as $purpose)
-                                <option value="{{ $purpose->value }}" @selected(old('purpose', 'baca') === $purpose->value)>{{ $purpose->label() }}</option>
-                            @endforeach
-                        </select>
+                        <x-input-label for="guest_institution" value="Instansi" />
+                        <x-text-input id="guest_institution" name="guest_institution" type="text" class="mt-1 block w-full" :value="old('guest_institution')" placeholder="Asal instansi" />
+                    </div>
+                    <div>
+                        <x-input-label for="guest_position" value="Jabatan" />
+                        <x-text-input id="guest_position" name="guest_position" type="text" class="mt-1 block w-full" :value="old('guest_position')" placeholder="Jabatan tamu" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <x-input-label for="guest_purpose_note" value="Keperluan" />
+                        <x-text-input id="guest_purpose_note" name="purpose_note" type="text" class="mt-1 block w-full" :value="old('purpose_note')" required placeholder="Tuliskan keperluan kunjungan tamu..." />
                     </div>
                     <div class="sm:col-span-2 flex justify-end">
                         <x-secondary-button type="submit">Catat Kunjungan Tamu</x-secondary-button>
@@ -101,7 +105,7 @@
                             <div>
                                 <div class="font-medium text-slate-900">{{ $visit->displayName() }}</div>
                                 <div class="text-xs text-slate-500">
-                                    {{ $visit->member?->member_code ?? 'Tamu' }} &middot; {{ $visit->purpose?->label() }} &middot; {{ $visit->method?->label() }}
+                                    {{ $visit->member?->member_code ?? ($visit->guestAffiliation() ?: 'Tamu') }} &middot; {{ $visit->displayPurpose() }} &middot; {{ $visit->method?->label() }}
                                 </div>
                             </div>
                             <div class="text-xs text-slate-500 whitespace-nowrap">{{ $visit->visited_at?->format('H:i') }}</div>

@@ -6,6 +6,8 @@ use App\Enums\ReturnStatus;
 use App\Models\LibraryHour;
 use App\Models\LibrarySetting;
 use App\Models\LoanItem;
+use App\Models\Member;
+use App\Models\MemberType;
 use App\Models\User;
 use App\Services\BrandingService;
 use Illuminate\Support\Facades\Gate;
@@ -49,10 +51,18 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Resolve lightweight operational metadata for the admin sidebar and topbar.
      *
-     * @return array{overdue_count: int, today_hours_label: string, due_date_mode_label: string, max_unpaid_fine: int}
+     * @return array{
+     *     overdue_count: int,
+     *     today_hours_label: string,
+     *     due_date_mode_label: string,
+     *     max_unpaid_fine: int,
+     *     member_counts: array{all: int, siswa: int, guru: int, karyawan: int}
+     * }
      */
     private function resolveAdminShellMeta(): array
     {
+        $defaultMemberCounts = ['all' => 0, 'siswa' => 0, 'guru' => 0, 'karyawan' => 0];
+
         try {
             $overdueCount = Schema::hasTable('loan_items')
                 ? LoanItem::query()
@@ -71,11 +81,31 @@ class AppServiceProvider extends ServiceProvider
 
             $settings = LibrarySetting::allWithDefaults();
 
+            $memberCounts = $defaultMemberCounts;
+            if (Schema::hasTable('members') && Schema::hasTable('member_types')) {
+                $memberCounts['all'] = Member::query()->count();
+
+                foreach (MemberType::query()->withCount('members')->get() as $type) {
+                    $prefix = $type->resolvedCodePrefix();
+                    $lower = mb_strtolower($type->name);
+                    $count = (int) $type->members_count;
+
+                    if ($prefix === 'SW' || str_contains($lower, 'siswa') || str_contains($lower, 'pelajar')) {
+                        $memberCounts['siswa'] += $count;
+                    } elseif ($prefix === 'GR' || str_contains($lower, 'guru') || str_contains($lower, 'pendidik')) {
+                        $memberCounts['guru'] += $count;
+                    } elseif ($prefix === 'KR' || str_contains($lower, 'karyawan') || str_contains($lower, 'pegawai') || str_contains($lower, 'staf')) {
+                        $memberCounts['karyawan'] += $count;
+                    }
+                }
+            }
+
             return [
                 'overdue_count' => $overdueCount,
                 'today_hours_label' => $todayHoursLabel,
                 'due_date_mode_label' => ($settings['due_date_mode'] ?? 'geser') === 'hari_kerja' ? 'Mode B (Hari Kerja)' : 'Mode A (Geser)',
                 'max_unpaid_fine' => (int) ($settings['max_unpaid_fine'] ?? 10000),
+                'member_counts' => $memberCounts,
             ];
         } catch (Throwable) {
             return [
@@ -83,6 +113,7 @@ class AppServiceProvider extends ServiceProvider
                 'today_hours_label' => '-',
                 'due_date_mode_label' => 'Mode A (Geser)',
                 'max_unpaid_fine' => 10000,
+                'member_counts' => $defaultMemberCounts,
             ];
         }
     }

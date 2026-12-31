@@ -43,16 +43,43 @@
         return new \Illuminate\Support\HtmlString($highlighted ?? $escaped);
     };
 
-    $pageBookIds = $books->getCollection()->pluck('id')->values()->all();
+    $pageBookIds = $books->getCollection()->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+    $pageBookMap = $books->getCollection()
+        ->mapWithKeys(function ($book) use ($buildPayload): array {
+            $payload = is_callable($buildPayload) ? $buildPayload($book) : null;
+
+            return [
+                (int) $book->id => [
+                    'id' => (int) $book->id,
+                    'title' => $payload['title'] ?? $book->title,
+                    'author' => $payload['author'] ?? ($book->author ?: 'Pengarang tidak tercatat'),
+                    'call_number' => $payload['call_number'] ?? ($book->call_number ?: '-'),
+                    'shelf_summary' => $payload['shelf_summary'] ?? '-',
+                    'publisher' => $payload['publisher'] ?? ($book->publisher ?? ''),
+                    'year' => $payload['year'] ?? ($book->year ?? ''),
+                    'available_copies_count' => $payload['available_copies_count'] ?? ($book->available_copies_count ?? 0),
+                    'copies_count' => $payload['copies_count'] ?? ($book->copies_count ?? 0),
+                ],
+            ];
+        })
+        ->all();
 @endphp
 
 <div
     class="space-y-4"
     x-data="{
         pageIds: @js($pageBookIds),
+        bookMap: @js($pageBookMap),
         selectedIds: [],
         savedIds: (() => {
             try {
+                const rawItems = localStorage.getItem('alpenliby_tampung_items');
+                if (rawItems) {
+                    const parsedItems = JSON.parse(rawItems);
+                    if (Array.isArray(parsedItems)) {
+                        return parsedItems.map((i) => Number(i.id));
+                    }
+                }
                 const raw = localStorage.getItem('alpenliby_tampung_ids');
                 const parsed = raw ? JSON.parse(raw) : [];
                 return Array.isArray(parsed) ? parsed.map(Number) : [];
@@ -61,10 +88,22 @@
             }
         })(),
         notice: '',
-        persistSaved() {
+        readStoredItems() {
             try {
-                localStorage.setItem('alpenliby_tampung_ids', JSON.stringify(this.savedIds));
+                const raw = localStorage.getItem('alpenliby_tampung_items');
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        },
+        persistItems(items) {
+            try {
+                localStorage.setItem('alpenliby_tampung_items', JSON.stringify(items));
+                localStorage.setItem('alpenliby_tampung_ids', JSON.stringify(items.map((i) => Number(i.id))));
             } catch {}
+            this.savedIds = items.map((i) => Number(i.id));
+            window.dispatchEvent(new CustomEvent('tampung-updated', { detail: { items } }));
         },
         get allSelected() {
             return this.pageIds.length > 0 && this.pageIds.every((id) => this.selectedIds.includes(id));
@@ -77,15 +116,20 @@
             }
         },
         isSaved(id) {
-            return this.savedIds.includes(id);
+            return this.savedIds.includes(Number(id));
         },
         toggleSaved(id) {
-            if (this.isSaved(id)) {
-                this.savedIds = this.savedIds.filter((item) => item !== id);
+            const numId = Number(id);
+            let items = this.readStoredItems();
+            if (this.isSaved(numId)) {
+                items = items.filter((item) => Number(item.id) !== numId);
             } else {
-                this.savedIds = [...this.savedIds, id];
+                const bookItem = this.bookMap[numId];
+                if (bookItem) {
+                    items = [bookItem, ...items.filter((item) => Number(item.id) !== numId)];
+                }
             }
-            this.persistSaved();
+            this.persistItems(items);
         },
         addSelectedToTampung() {
             if (this.selectedIds.length === 0) {
@@ -93,14 +137,24 @@
                 setTimeout(() => { this.notice = ''; }, 2500);
                 return;
             }
-            const merged = new Set([...this.savedIds, ...this.selectedIds]);
-            this.savedIds = Array.from(merged);
-            this.persistSaved();
+            let items = this.readStoredItems();
+            const existingIds = new Set(items.map((i) => Number(i.id)));
+            const toAdd = [];
+            this.selectedIds.forEach((rawId) => {
+                const numId = Number(rawId);
+                if (!existingIds.has(numId) && this.bookMap[numId]) {
+                    toAdd.push(this.bookMap[numId]);
+                    existingIds.add(numId);
+                }
+            });
+            items = [...toAdd, ...items];
+            this.persistItems(items);
             this.notice = `${this.selectedIds.length} judul ditambahkan ke tampung.`;
             this.selectedIds = [];
             setTimeout(() => { this.notice = ''; }, 2500);
         }
     }"
+    @tampung-updated.window="if ($event.detail && Array.isArray($event.detail.items)) { savedIds = $event.detail.items.map((i) => Number(i.id)); }"
 >
     {{-- Breadcrumb --}}
     <div class="flex flex-wrap items-center justify-between gap-2">

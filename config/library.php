@@ -23,6 +23,9 @@ return [
         'suspend_days' => '7',
         'recalc_due_on_holiday' => '1',
         'notification_channel' => 'email',
+        'due_reminder_days' => '2',
+        'whatsapp_gateway_url' => 'https://api.fonnte.com/send',
+        'whatsapp_api_token' => '',
     ],
 
     /*

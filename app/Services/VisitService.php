@@ -67,9 +67,12 @@ class VisitService
      */
     public function recordGuest(
         string $visitorName,
-        VisitPurpose $purpose = VisitPurpose::Baca,
+        VisitPurpose $purpose = VisitPurpose::Lainnya,
         ?User $actor = null,
         ?CarbonInterface $visitedAt = null,
+        ?string $purposeNote = null,
+        ?string $institution = null,
+        ?string $position = null,
     ): Visit {
         $name = trim($visitorName);
 
@@ -77,11 +80,18 @@ class VisitService
             throw new DomainException('Nama tamu wajib diisi.');
         }
 
+        $trimmedNote = trim((string) $purposeNote);
+        $trimmedInstitution = trim((string) $institution);
+        $trimmedPosition = trim((string) $position);
+
         return Visit::query()->create([
             'member_id' => null,
             'visitor_name' => $name,
+            'guest_institution' => $trimmedInstitution !== '' ? $trimmedInstitution : null,
+            'guest_position' => $trimmedPosition !== '' ? $trimmedPosition : null,
             'visited_at' => Carbon::instance($visitedAt ?? now()),
             'purpose' => $purpose,
+            'purpose_note' => $trimmedNote !== '' ? $trimmedNote : null,
             'method' => VisitMethod::Manual,
             'recorded_by' => $actor?->id,
         ]);
@@ -128,7 +138,7 @@ class VisitService
         }
 
         $trimmed = trim($code);
-        $isBarcode = str_starts_with(strtoupper($trimmed), 'AG-');
+        $isBarcode = preg_match('/^[A-Z]{2,10}-\d{4}-\d+$/', strtoupper($trimmed)) === 1;
         $matchedByName = $member->member_code !== $trimmed
             && $member->qr_token !== $trimmed
             && ! str_contains($trimmed, '/m/');

@@ -90,13 +90,24 @@ class VisitController extends Controller
     {
         $validated = $request->validate([
             'visitor_name' => ['required', 'string', 'max:100'],
-            'purpose' => ['required', Rule::enum(VisitPurpose::class)],
+            'guest_institution' => ['nullable', 'string', 'max:150'],
+            'guest_position' => ['nullable', 'string', 'max:100'],
+            'purpose_note' => ['required_without:purpose', 'nullable', 'string', 'max:255'],
+            'purpose' => ['nullable', Rule::enum(VisitPurpose::class)],
         ]);
+
+        $purpose = ! empty($validated['purpose'])
+            ? VisitPurpose::from($validated['purpose'])
+            : VisitPurpose::Lainnya;
 
         $this->visitService->recordGuest(
             $validated['visitor_name'],
-            VisitPurpose::from($validated['purpose']),
+            $purpose,
             $request->user(),
+            null,
+            $validated['purpose_note'] ?? null,
+            $validated['guest_institution'] ?? null,
+            $validated['guest_position'] ?? null,
         );
 
         return redirect()

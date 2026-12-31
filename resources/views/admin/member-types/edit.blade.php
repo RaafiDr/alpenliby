@@ -8,10 +8,17 @@
             @csrf
             @method('PUT')
 
-            <div>
-                <x-input-label for="name" value="Nama Jenis Anggota" />
-                <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $memberType->name)" required />
-                <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="sm:col-span-2">
+                    <x-input-label for="name" value="Nama Jenis Anggota" />
+                    <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $memberType->name)" required />
+                    <x-input-error class="mt-2" :messages="$errors->get('name')" />
+                </div>
+                <div>
+                    <x-input-label for="code_prefix" value="Prefix Kode (mis. SW, GR, KR)" />
+                    <x-text-input id="code_prefix" name="code_prefix" type="text" maxlength="10" class="mt-1 block w-full uppercase font-mono" :value="old('code_prefix', $memberType->resolvedCodePrefix())" required />
+                    <x-input-error class="mt-2" :messages="$errors->get('code_prefix')" />
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exports\BookRegisterExport;
 use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Fine;
@@ -98,23 +99,42 @@ class ExportService
         $rows = Book::query()
             ->with('category')
             ->withCount('copies')
-            ->orderBy('title')
+            ->orderBy('id')
             ->get()
-            ->map(fn (Book $book): array => [
-                $book->isbn,
-                $book->title,
-                $book->author,
-                $book->publisher,
-                $book->year,
-                $book->category?->name,
-                $book->call_number,
-                $book->price,
-                $book->copies_count,
-            ]);
+            ->values()
+            ->map(function (Book $book, int $index): array {
+                $entryDate = $book->entry_date ?? $book->created_at;
+                $formattedDate = $entryDate !== null
+                    ? $entryDate->locale('id')->translatedFormat('l, d F Y')
+                    : '';
+
+                $entryMonth = trim((string) $book->entry_month);
+                if ($entryMonth === '' && $entryDate !== null) {
+                    $entryMonth = $entryDate->locale('id')->translatedFormat('F');
+                }
+
+                return [
+                    $index + 1,
+                    $book->inventory_number ?: sprintf('%03d/%s', $index + 1, $entryDate?->format('Y') ?? now()->format('Y')),
+                    $formattedDate,
+                    $book->title,
+                    $book->author,
+                    $book->publish_city,
+                    $book->publisher,
+                    $book->year,
+                    $book->isbn,
+                    $book->copies_count,
+                    $book->source,
+                    $book->price !== null ? (float) $book->price : null,
+                    $entryMonth,
+                    $book->call_number,
+                    $book->description ?: $book->category?->name,
+                ];
+            });
 
         return [
-            'title' => 'Buku',
-            'headings' => ['ISBN', 'Judul', 'Pengarang', 'Penerbit', 'Tahun', 'Kategori', 'Nomor Panggil', 'Harga', 'Jumlah Eksemplar'],
+            'title' => 'Buku Induk '.now()->year,
+            'headings' => BookRegisterExport::HEADINGS,
             'rows' => $rows,
         ];
     }
@@ -221,13 +241,15 @@ class ExportService
                 $visit->member?->name,
                 $visit->member?->member_code,
                 $visit->visitor_name,
-                $visit->purpose?->label(),
+                $visit->guest_institution,
+                $visit->guest_position,
+                $visit->displayPurpose(),
                 $visit->method?->label(),
             ]);
 
         return [
             'title' => 'Kunjungan',
-            'headings' => ['Tanggal', 'Jam', 'Anggota', 'Kode Anggota', 'Tamu', 'Keperluan', 'Metode'],
+            'headings' => ['Tanggal', 'Jam', 'Anggota', 'Kode Anggota', 'Tamu', 'Instansi', 'Jabatan', 'Keperluan', 'Metode'],
             'rows' => $rows,
         ];
     }

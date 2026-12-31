@@ -7,6 +7,8 @@ enum VisitPurpose: string
     case Baca = 'baca';
     case Pinjam = 'pinjam';
     case Kembali = 'kembali';
+    case Belajar = 'belajar';
+    case Ulangan = 'ulangan';
     case Lainnya = 'lainnya';
 
     /**
@@ -18,6 +20,8 @@ enum VisitPurpose: string
             self::Baca => 'Membaca',
             self::Pinjam => 'Meminjam',
             self::Kembali => 'Mengembalikan',
+            self::Belajar => 'Belajar',
+            self::Ulangan => 'Ulangan',
             self::Lainnya => 'Lainnya',
         };
     }

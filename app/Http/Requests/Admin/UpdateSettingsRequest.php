@@ -42,6 +42,9 @@ class UpdateSettingsRequest extends FormRequest
             'suspend_days' => ['required', 'integer', 'min:1', 'max:365'],
             'recalc_due_on_holiday' => ['sometimes', 'boolean'],
             'notification_channel' => ['required', Rule::in(['email', 'whatsapp'])],
+            'due_reminder_days' => ['sometimes', 'integer', 'min:1', 'max:7'],
+            'whatsapp_gateway_url' => ['sometimes', 'nullable', 'url', 'max:255'],
+            'whatsapp_api_token' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
 }

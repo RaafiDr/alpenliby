@@ -96,12 +96,14 @@ Route::prefix('admin')
         Route::get('lookup', [LookupController::class, 'show'])->name('lookup.index');
 
         Route::resource('member-types', MemberTypeController::class)->except(['show']);
+        Route::post('members/cards-f4-pdf', [MemberController::class, 'cardsF4Pdf'])->name('members.cards-f4-pdf');
         Route::resource('members', MemberController::class);
         Route::post('members/{member}/rotate-qr', [MemberController::class, 'rotateQr'])->name('members.rotate-qr');
         Route::get('members/{member}/card-pdf', [MemberController::class, 'cardPdf'])->name('members.card-pdf');
 
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::resource('shelves', ShelfController::class)->except(['show']);
+        Route::post('books/labels-f4-pdf', [BookController::class, 'labelsF4Pdf'])->name('books.labels-f4-pdf');
         Route::resource('books', BookController::class);
         Route::get('books/{book}/labels-pdf', [BookController::class, 'labelsPdf'])->name('books.labels-pdf');
 
@@ -116,6 +118,7 @@ Route::prefix('admin')
         Route::post('loans', [LoanController::class, 'store'])->name('loans.store');
         Route::get('loans/{loan}', [LoanController::class, 'show'])->name('loans.show');
         Route::post('loans/items/{item}/renew', [LoanController::class, 'renew'])->name('loans.items.renew');
+        Route::post('loans/items/{item}/remind-whatsapp', [LoanController::class, 'sendWhatsappReminder'])->name('loans.items.remind-whatsapp');
         Route::get('loans/{loan}/receipt-pdf', [LoanController::class, 'receiptPdf'])->name('loans.receipt-pdf');
 
         Route::get('reservations', [ReservationController::class, 'index'])->name('reservations.index');

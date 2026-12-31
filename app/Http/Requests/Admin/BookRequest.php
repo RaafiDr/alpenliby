@@ -23,14 +23,19 @@ class BookRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'inventory_number' => ['nullable', 'string', 'max:50'],
+            'entry_date' => ['nullable', 'date'],
             'isbn' => ['nullable', 'string', 'max:20'],
             'title' => ['required', 'string', 'max:255'],
             'author' => ['nullable', 'string', 'max:150'],
+            'publish_city' => ['nullable', 'string', 'max:100'],
             'publisher' => ['nullable', 'string', 'max:150'],
             'year' => ['nullable', 'integer', 'min:1000', 'max:2100'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'call_number' => ['nullable', 'string', 'max:40'],
+            'source' => ['nullable', 'string', 'max:100'],
             'price' => ['nullable', 'numeric', 'min:0'],
+            'entry_month' => ['nullable', 'string', 'max:30'],
             'description' => ['nullable', 'string', 'max:5000'],
             'cover' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'cover_url' => ['nullable', 'url', 'max:255'],

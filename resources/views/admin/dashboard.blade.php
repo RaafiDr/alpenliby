@@ -165,6 +165,85 @@
         </a>
     </div>
 
+    {{-- Row 1.5: H-2 Due Date WhatsApp Reminder Alert --}}
+    @if ($dueSoonItems->isNotEmpty())
+        <div class="bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden">
+            <div class="bg-amber-50/80 border-b border-amber-200/80 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white shrink-0">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-amber-950">
+                            Alert Jatuh Tempo (H-{{ $dueReminderDays }}) &mdash; {{ $dueSoonItems->count() }} Pinjaman Mendekati Tenggat
+                        </h2>
+                        <p class="text-[11px] text-amber-800/80">
+                            Kirim pengingat WhatsApp ke anggota sebelum melewati batas waktu pengembalian.
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('admin.loans.index', ['filter' => 'due_soon']) }}" class="text-xs font-semibold text-amber-900 hover:underline shrink-0">
+                    Lihat Semua (H-{{ $dueReminderDays }}) &rarr;
+                </a>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                @foreach ($dueSoonItems as $dueItem)
+                    @php
+                        $member = $dueItem->loan?->member;
+                        $bookTitle = $dueItem->copy?->book?->title ?? $dueItem->copy?->barcode ?? '-';
+                        $daysLeft = (int) today()->diffInDays($dueItem->due_date, false);
+                        $waMessage = $member !== null
+                            ? \App\Services\MemberNotifier::buildDueReminderMessage($member, $bookTitle, $dueItem->due_date, $daysLeft)
+                            : '';
+                        $waUrl = $member !== null
+                            ? \App\Services\MemberNotifier::buildWhatsappWebUrl($member, $waMessage)
+                            : null;
+                        $badgeText = $daysLeft === 0 ? 'Hari Ini' : ($daysLeft === 1 ? 'Besok (H-1)' : "H-{$daysLeft}");
+                    @endphp
+                    <div class="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-slate-900">{{ $member?->name ?? '-' }}</span>
+                                <span class="font-mono text-[11px] text-slate-500">{{ $member?->member_code }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $daysLeft === 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ $badgeText }} &bull; {{ $dueItem->due_date?->format('d/m/Y') }}
+                                </span>
+                            </div>
+                            <div class="text-slate-600 truncate mt-0.5">{{ $bookTitle }}</div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if ($whatsappGatewayConfigured && $waUrl !== null)
+                                <form method="POST" action="{{ route('admin.loans.items.remind-whatsapp', $dueItem) }}">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer">
+                                        <span>Kirim Otomatis</span>
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if ($waUrl !== null)
+                                <a
+                                    href="{{ $waUrl }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold transition"
+                                >
+                                    <span>Kirim WA</span>
+                                </a>
+                            @else
+                                <span class="text-[11px] text-slate-400">No. WA belum diisi</span>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- Row 2: Dual-Line Circulation Overview, Category Donut Chart, Summary Card --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {{-- Tren Sirkulasi --}}

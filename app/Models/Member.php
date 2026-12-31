@@ -202,7 +202,7 @@ class Member extends Model
         return route('members.photo', [
             'member' => $this,
             'v' => md5($path),
-        ]);
+        ], false);
     }
 
     /**

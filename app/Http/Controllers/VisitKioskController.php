@@ -52,6 +52,10 @@ class VisitKioskController extends Controller
                 ->whereNotNull('member_id')
                 ->distinct('member_id')
                 ->count('member_id'),
+            'guestCount' => Visit::query()
+                ->whereDate('visited_at', today())
+                ->whereNull('member_id')
+                ->count(),
             'recentVisits' => $recentVisits,
             'todayHours' => $todayHours,
             'dedupeMinutes' => (int) (LibrarySetting::getValue('visit_dedupe_minutes', '30') ?? '30'),
@@ -65,7 +69,7 @@ class VisitKioskController extends Controller
     {
         $query = trim((string) $request->query('q', ''));
 
-        if ($query === '' || str_starts_with(strtoupper($query), 'AG-') || str_contains($query, '/')) {
+        if ($query === '' || preg_match('/^[A-Z]{2,10}-/', strtoupper($query)) === 1 || str_contains($query, '/')) {
             return response()->json([]);
         }
 
@@ -146,14 +150,19 @@ class VisitKioskController extends Controller
     {
         $validated = $request->validate([
             'visitor_name' => ['required', 'string', 'max:100'],
-            'purpose' => ['required', Rule::enum(VisitPurpose::class)],
+            'guest_institution' => ['required', 'string', 'max:150'],
+            'guest_position' => ['required', 'string', 'max:100'],
+            'purpose_note' => ['required', 'string', 'max:255'],
         ]);
 
-        $purpose = VisitPurpose::from($validated['purpose']);
         $visit = $this->visitService->recordGuest(
             $validated['visitor_name'],
-            $purpose,
+            VisitPurpose::Lainnya,
             $request->user(),
+            null,
+            $validated['purpose_note'],
+            $validated['guest_institution'],
+            $validated['guest_position'],
         );
 
         return redirect()
@@ -163,8 +172,8 @@ class VisitKioskController extends Controller
                 'name' => $visit->visitor_name,
                 'initials' => 'TM',
                 'code' => 'Tamu Non-Anggota',
-                'class_name' => null,
-                'purpose_label' => $purpose->label(),
+                'class_name' => $visit->guestAffiliation(),
+                'purpose_label' => $visit->displayPurpose(),
                 'visited_time' => $visit->visited_at?->format('H:i') ?? now()->format('H:i'),
                 'duplicate' => false,
                 'warning' => null,

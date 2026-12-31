@@ -1,12 +1,39 @@
+@php
+    $months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $sources = ['Pembelian', 'Hibah', 'Sumbangan', 'BOS', 'Hadiah', 'Lainnya'];
+@endphp
+
 <x-admin-layout>
     <x-slot name="header">
         <h1 class="text-lg font-semibold text-slate-900">Ubah Buku — {{ $book->title }}</h1>
     </x-slot>
 
-    <div class="bg-white rounded-xl border border-slate-200 p-6 max-w-3xl">
-        <form method="POST" action="{{ route('admin.books.update', $book) }}" enctype="multipart/form-data" class="space-y-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-6 max-w-4xl">
+        <form method="POST" action="{{ route('admin.books.update', $book) }}" enctype="multipart/form-data" class="space-y-5">
             @csrf
             @method('PUT')
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div>
+                    <x-input-label for="inventory_number" value="No. Induk" />
+                    <x-text-input id="inventory_number" name="inventory_number" type="text" class="mt-1 block w-full font-mono bg-white" :value="old('inventory_number', $book->inventory_number)" placeholder="mis. 001/2026" />
+                </div>
+
+                <div>
+                    <x-input-label for="entry_date" value="Hari / Tanggal Masuk" />
+                    <x-text-input id="entry_date" name="entry_date" type="date" class="mt-1 block w-full bg-white" :value="old('entry_date', $book->entry_date?->toDateString())" />
+                </div>
+
+                <div>
+                    <x-input-label for="entry_month" value="Bulan" />
+                    <select id="entry_month" name="entry_month" class="mt-1 block w-full rounded-md border-gray-300 bg-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">-- Pilih Bulan --</option>
+                        @foreach ($months as $month)
+                            <option value="{{ $month }}" @selected(old('entry_month', $book->entry_month) === $month)>{{ $month }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
@@ -20,18 +47,51 @@
                 </div>
 
                 <div>
+                    <x-input-label for="publish_city" value="Kota Terbit" />
+                    <x-text-input id="publish_city" name="publish_city" type="text" class="mt-1 block w-full" :value="old('publish_city', $book->publish_city)" />
+                </div>
+
+                <div>
                     <x-input-label for="publisher" value="Penerbit" />
                     <x-text-input id="publisher" name="publisher" type="text" class="mt-1 block w-full" :value="old('publisher', $book->publisher)" />
                 </div>
 
                 <div>
-                    <x-input-label for="isbn" value="ISBN" />
-                    <x-text-input id="isbn" name="isbn" type="text" class="mt-1 block w-full" :value="old('isbn', $book->isbn)" />
+                    <x-input-label for="year" value="Tahun Terbit" />
+                    <x-text-input id="year" name="year" type="number" class="mt-1 block w-full" :value="old('year', $book->year)" />
                 </div>
 
                 <div>
-                    <x-input-label for="year" value="Tahun Terbit" />
-                    <x-text-input id="year" name="year" type="number" class="mt-1 block w-full" :value="old('year', $book->year)" />
+                    <x-input-label for="isbn" value="ISBN" />
+                    <x-text-input id="isbn" name="isbn" type="text" class="mt-1 block w-full font-mono" :value="old('isbn', $book->isbn)" />
+                </div>
+
+                <div>
+                    <x-input-label for="source" value="Sumber" />
+                    <input
+                        id="source"
+                        name="source"
+                        type="text"
+                        list="book-source-options"
+                        value="{{ old('source', $book->source) }}"
+                        placeholder="mis. Pembelian, Hibah, Sumbangan..."
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    />
+                    <datalist id="book-source-options">
+                        @foreach ($sources as $src)
+                            <option value="{{ $src }}"></option>
+                        @endforeach
+                    </datalist>
+                </div>
+
+                <div>
+                    <x-input-label for="price" value="Harga (Rp)" />
+                    <x-text-input id="price" name="price" type="number" min="0" step="500" class="mt-1 block w-full" :value="old('price', $book->price !== null ? (int) $book->price : '')" />
+                </div>
+
+                <div>
+                    <x-input-label for="call_number" value="No. Klasifikasi / No. Panggil" />
+                    <x-text-input id="call_number" name="call_number" type="text" class="mt-1 block w-full font-mono" :value="old('call_number', $book->call_number)" />
                 </div>
 
                 <div>
@@ -44,16 +104,6 @@
                             </option>
                         @endforeach
                     </select>
-                </div>
-
-                <div>
-                    <x-input-label for="call_number" value="Nomor Panggil" />
-                    <x-text-input id="call_number" name="call_number" type="text" class="mt-1 block w-full" :value="old('call_number', $book->call_number)" />
-                </div>
-
-                <div>
-                    <x-input-label for="price" value="Harga Buku (Rp)" />
-                    <x-text-input id="price" name="price" type="number" min="0" step="500" class="mt-1 block w-full" :value="old('price', $book->price !== null ? (int) $book->price : '')" />
                 </div>
             </div>
 
@@ -89,7 +139,7 @@
                             id="cover_url"
                             name="cover_url"
                             type="url"
-                            class="mt-1 block w-full"
+                            class="mt-1 block w-full bg-white"
                             :value="old('cover_url', str_starts_with((string) $book->cover_url, 'http') ? $book->cover_url : '')"
                             placeholder="https://..."
                         />
@@ -108,7 +158,7 @@
             </div>
 
             <div>
-                <x-input-label for="description" value="Deskripsi / Sinopsis" />
+                <x-input-label for="description" value="Deskripsi" />
                 <textarea id="description" name="description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">{{ old('description', $book->description) }}</textarea>
             </div>
 

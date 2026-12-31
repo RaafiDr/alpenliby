@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Shelf;
+use App\Services\BrandingService;
 use App\Services\CodeGenerator;
 use App\Services\MovementLogger;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -16,12 +17,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class BookCopyController extends Controller
 {
     public function __construct(
         private readonly CodeGenerator $codeGenerator,
         private readonly MovementLogger $movementLogger,
+        private readonly BrandingService $brandingService,
     ) {}
 
     /**
@@ -99,7 +102,7 @@ class BookCopyController extends Controller
     }
 
     /**
-     * Generate a 50x25mm PDF label for a single physical copy.
+     * Generate a 75x38mm PDF spine & barcode label for a single physical copy.
      */
     public function labelPdf(BookCopy $copy): Response
     {
@@ -116,9 +119,40 @@ class BookCopyController extends Controller
                     'qrUri' => $this->codeGenerator->qrDataUri($qrUrl, 75),
                 ],
             ],
-        ])->setPaper([0, 0, 141.73, 70.87]);
+            'logoUri' => $this->resolveLabelLogoUri(),
+        ])->setPaper([0, 0, 212.6, 107.72]);
 
         return $pdf->stream("label-{$copy->barcode}.pdf");
+    }
+
+    /**
+     * Resolve a base64 data URI for the library/school logo embedded on PDF book labels.
+     */
+    private function resolveLabelLogoUri(): ?string
+    {
+        $logoPath = trim((string) ($this->brandingService->get()['logo_path'] ?? ''));
+
+        if ($logoPath !== '' && Storage::disk('public')->exists($logoPath)) {
+            $contents = Storage::disk('public')->get($logoPath);
+            if ($contents !== null && $contents !== '') {
+                $ext = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
+                $mime = match ($ext) {
+                    'jpg', 'jpeg' => 'image/jpeg',
+                    'webp' => 'image/webp',
+                    'svg' => 'image/svg+xml',
+                    default => 'image/png',
+                };
+
+                return 'data:'.$mime.';base64,'.base64_encode($contents);
+            }
+        }
+
+        $fallbackPath = public_path('images/logo-alazhar.png');
+        if (is_file($fallbackPath)) {
+            return 'data:image/png;base64,'.base64_encode((string) file_get_contents($fallbackPath));
+        }
+
+        return null;
     }
 
     /**

@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\CopyLocation;
 use App\Http\Controllers\Controller;
+use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Member;
 use App\Services\DueDateCalculator;
 use App\Services\FineCalculator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -20,10 +22,66 @@ class LookupController extends Controller
     ) {}
 
     /**
-     * Show the scan/lookup desk for quickly checking a copy or member.
+     * Show the scan/lookup desk, or smartly redirect topbar searches directly to matching books or members.
      */
-    public function show(): View
+    public function show(Request $request): View|RedirectResponse
     {
+        $query = trim((string) $request->query('code', ''));
+
+        if ($query !== '') {
+            $extractedToken = $this->extractQrToken($query);
+
+            $copy = BookCopy::query()
+                ->where('location', '!=', CopyLocation::Dihapus->value)
+                ->where(function ($q) use ($query, $extractedToken): void {
+                    $q->where('barcode', $query)
+                        ->orWhere('qr_token', $extractedToken);
+                })
+                ->first();
+
+            if ($copy !== null) {
+                return redirect()->route('admin.books.show', $copy->book_id);
+            }
+
+            $member = Member::query()
+                ->where(function ($q) use ($query, $extractedToken): void {
+                    $q->where('member_code', $query)
+                        ->orWhere('qr_token', $extractedToken);
+                })
+                ->first();
+
+            if ($member !== null) {
+                return redirect()->route('admin.members.show', $member);
+            }
+
+            $hasMatchingBook = Book::query()
+                ->where(function ($q) use ($query): void {
+                    $q->where('title', 'like', "%{$query}%")
+                        ->orWhere('author', 'like', "%{$query}%")
+                        ->orWhere('isbn', 'like', "%{$query}%")
+                        ->orWhere('inventory_number', 'like', "%{$query}%");
+                })
+                ->exists();
+
+            if ($hasMatchingBook) {
+                return redirect()->route('admin.books.index', ['search' => $query]);
+            }
+
+            $hasMatchingMember = Member::query()
+                ->where(function ($q) use ($query): void {
+                    $q->where('name', 'like', "%{$query}%")
+                        ->orWhere('member_code', 'like', "%{$query}%")
+                        ->orWhere('id_number', 'like', "%{$query}%");
+                })
+                ->exists();
+
+            if ($hasMatchingMember) {
+                return redirect()->route('admin.members.index', ['search' => $query]);
+            }
+
+            return redirect()->route('admin.books.index', ['search' => $query]);
+        }
+
         return view('admin.lookup.index');
     }
 

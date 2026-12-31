@@ -61,7 +61,8 @@
                         <input
                             type="text"
                             name="code"
-                            placeholder="Cari barcode, kode anggota, atau judul..."
+                            value="{{ request()->query('code', request()->query('search', '')) }}"
+                            placeholder="Cari judul buku, pengarang, barcode, atau anggota..."
                             class="w-full rounded-lg border-0 bg-white pl-4 pr-10 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-sky-400"
                         />
                         <button type="submit" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800" aria-label="Cari">
@@ -173,12 +174,59 @@
                         <div>
                             <p class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300/60">Master &amp; Katalog</p>
                             <div class="space-y-0.5">
-                                <a href="{{ route('admin.members.index') }}" class="{{ $navClass(request()->routeIs('admin.members.*')) }}">
-                                    <svg class="h-4 w-4 text-pink-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                    <span>Anggota</span>
-                                </a>
+                                @php
+                                    $memberGroup = request()->query('group', '');
+                                    $onMembersRoute = request()->routeIs('admin.members.*');
+                                @endphp
+                                <div x-data="{ membersOpen: @js($onMembersRoute) }" class="space-y-0.5">
+                                    <button
+                                        type="button"
+                                        @click="membersOpen = !membersOpen"
+                                        class="w-full {{ $navClass($onMembersRoute) }} justify-between cursor-pointer"
+                                    >
+                                        <span class="flex items-center gap-3 min-w-0">
+                                            <svg class="h-4 w-4 text-pink-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                            <span>Anggota</span>
+                                        </span>
+                                        <svg
+                                            class="h-3.5 w-3.5 shrink-0 transition-transform duration-150"
+                                            :class="membersOpen ? 'rotate-180' : ''"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+
+                                    @php
+                                        $memberCounts = $shellMeta['member_counts'] ?? ['all' => 0, 'siswa' => 0, 'guru' => 0, 'karyawan' => 0];
+                                    @endphp
+                                    <div x-show="membersOpen" x-cloak class="pl-5 space-y-0.5 pt-0.5">
+                                        <a href="{{ route('admin.members.index') }}" class="{{ $navClass($onMembersRoute && $memberGroup === '') }} py-1.5 text-xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-slate-300 shrink-0"></span>
+                                            <span>Semua Anggota</span>
+                                            <span class="ml-auto font-mono text-[11px] opacity-80">{{ number_format($memberCounts['all']) }}</span>
+                                        </a>
+                                        <a href="{{ route('admin.members.index', ['group' => 'siswa']) }}" class="{{ $navClass($onMembersRoute && $memberGroup === 'siswa') }} py-1.5 text-xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-sky-300 shrink-0"></span>
+                                            <span>Siswa</span>
+                                            <span class="ml-auto font-mono text-[11px] opacity-80">{{ number_format($memberCounts['siswa']) }}</span>
+                                        </a>
+                                        <a href="{{ route('admin.members.index', ['group' => 'guru']) }}" class="{{ $navClass($onMembersRoute && $memberGroup === 'guru') }} py-1.5 text-xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-300 shrink-0"></span>
+                                            <span>Guru</span>
+                                            <span class="ml-auto font-mono text-[11px] opacity-80">{{ number_format($memberCounts['guru']) }}</span>
+                                        </a>
+                                        <a href="{{ route('admin.members.index', ['group' => 'karyawan']) }}" class="{{ $navClass($onMembersRoute && $memberGroup === 'karyawan') }} py-1.5 text-xs">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-amber-300 shrink-0"></span>
+                                            <span>Karyawan</span>
+                                            <span class="ml-auto font-mono text-[11px] opacity-80">{{ number_format($memberCounts['karyawan']) }}</span>
+                                        </a>
+                                    </div>
+                                </div>
                                 <a href="{{ route('admin.member-types.index') }}" class="{{ $navClass(request()->routeIs('admin.member-types.*')) }}">
                                     <svg class="h-4 w-4 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0" />

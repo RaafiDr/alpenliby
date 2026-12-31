@@ -10,6 +10,7 @@ use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Category;
 use App\Models\Shelf;
+use App\Services\BrandingService;
 use App\Services\CodeGenerator;
 use App\Services\MovementLogger;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -25,6 +26,7 @@ class BookController extends Controller
     public function __construct(
         private readonly CodeGenerator $codeGenerator,
         private readonly MovementLogger $movementLogger,
+        private readonly BrandingService $brandingService,
     ) {}
 
     /**
@@ -42,14 +44,15 @@ class BookController extends Controller
                 $query->where(function ($subQuery) use ($search): void {
                     $subQuery->where('title', 'like', "%{$search}%")
                         ->orWhere('author', 'like', "%{$search}%")
-                        ->orWhere('isbn', 'like', "%{$search}%");
+                        ->orWhere('isbn', 'like', "%{$search}%")
+                        ->orWhere('inventory_number', 'like', "%{$search}%");
                 });
             })
             ->when($categoryId > 0, function ($query) use ($categoryId): void {
                 $query->where('category_id', $categoryId);
             })
             ->orderBy('title')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.books.index', [
@@ -57,6 +60,7 @@ class BookController extends Controller
             'categories' => Category::query()->orderBy('name')->get(),
             'search' => $search,
             'selectedCategoryId' => $categoryId,
+            'unprintedCopiesCount' => BookCopy::query()->whereNull('label_printed_at')->count(),
         ]);
     }
 
@@ -65,9 +69,13 @@ class BookController extends Controller
      */
     public function create(): View
     {
+        $year = now()->year;
+        $nextSeq = Book::withTrashed()->where('inventory_number', 'like', "%/{$year}")->count() + 1;
+
         return view('admin.books.create', [
             'categories' => Category::query()->orderBy('name')->get(),
             'shelves' => Shelf::query()->where('is_active', true)->orderBy('code')->get(),
+            'suggestedInventoryNumber' => sprintf('%03d/%d', $nextSeq, $year),
         ]);
     }
 
@@ -203,11 +211,11 @@ class BookController extends Controller
     }
 
     /**
-     * Generate batch 50x25mm PDF labels for all active copies of a book.
+     * Generate batch F4 (215x330mm, 14 labels/sheet) PDF labels for all active copies of a book.
      */
     public function labelsPdf(Book $book): Response
     {
-        $copies = $book->copies()->with(['book', 'shelf'])->get();
+        $copies = $book->copies()->with(['book', 'shelf'])->orderBy('barcode')->get();
 
         if ($copies->isEmpty()) {
             abort(404, 'Buku belum memiliki eksemplar.');
@@ -219,7 +227,7 @@ class BookController extends Controller
             return [
                 'copy' => $copy,
                 'barcodeUri' => $this->codeGenerator->barcodeDataUri($copy->barcode),
-                'qrUri' => $this->codeGenerator->qrDataUri($qrUrl, 75),
+                'qrUri' => $this->codeGenerator->qrDataUri($qrUrl, 120),
             ];
         });
 
@@ -227,9 +235,104 @@ class BookController extends Controller
             ->whereIn('id', $copies->pluck('id'))
             ->update(['label_printed_at' => now()]);
 
-        $pdf = Pdf::loadView('pdf.book-labels', ['items' => $items])
-            ->setPaper([0, 0, 141.73, 70.87]);
+        $pdf = Pdf::loadView('pdf.book-labels-f4', [
+            'items' => $items,
+            'logoUri' => $this->resolveLabelLogoUri(),
+        ])->setPaper([0, 0, 609.45, 935.43]);
 
-        return $pdf->stream("label-buku-{$book->id}.pdf");
+        return $pdf->stream("label-buku-f4-{$book->id}.pdf");
+    }
+
+    /**
+     * Generate a multi-label F4 (215x330mm, 14 labels/sheet) PDF for selected books or all unprinted copies.
+     */
+    public function labelsF4Pdf(Request $request): Response|RedirectResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['nullable', 'in:selected,unprinted'],
+            'book_ids' => ['nullable', 'array'],
+            'book_ids.*' => ['integer', 'exists:books,id'],
+            'download' => ['nullable', 'boolean'],
+        ]);
+
+        $scope = $validated['scope'] ?? 'selected';
+        $bookIds = array_values(array_unique(array_map('intval', $validated['book_ids'] ?? [])));
+
+        if ($scope === 'selected' && $bookIds === []) {
+            return back()->withErrors(['labels' => 'Pilih minimal satu buku terlebih dahulu untuk mencetak label F4.']);
+        }
+
+        $copies = BookCopy::query()
+            ->with(['book', 'shelf'])
+            ->when($scope === 'unprinted', fn ($query) => $query->whereNull('label_printed_at'))
+            ->when($scope === 'selected', fn ($query) => $query->whereIn('book_id', $bookIds))
+            ->orderBy('book_id')
+            ->orderBy('barcode')
+            ->limit(280)
+            ->get();
+
+        if ($copies->isEmpty()) {
+            return back()->withErrors(['labels' => 'Tidak ada eksemplar yang siap dicetak labelnya.']);
+        }
+
+        $items = $copies->map(function (BookCopy $copy): array {
+            $qrUrl = route('public.copy.show', $copy->qr_token);
+
+            return [
+                'copy' => $copy,
+                'barcodeUri' => $this->codeGenerator->barcodeDataUri($copy->barcode),
+                'qrUri' => $this->codeGenerator->qrDataUri($qrUrl, 120),
+            ];
+        });
+
+        BookCopy::query()
+            ->whereIn('id', $copies->pluck('id'))
+            ->update(['label_printed_at' => now()]);
+
+        ActivityLog::record(
+            'book.labels_f4_printed',
+            "Mencetak {$copies->count()} label buku QR pada kertas F4 (PDF).",
+        );
+
+        $pdf = Pdf::loadView('pdf.book-labels-f4', [
+            'items' => $items,
+            'logoUri' => $this->resolveLabelLogoUri(),
+        ])->setPaper([0, 0, 609.45, 935.43]);
+
+        $filename = 'label-buku-f4-'.now()->format('Ymd-His').'.pdf';
+
+        return $request->boolean('download')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
+    }
+
+    /**
+     * Resolve a base64 data URI for the library/school logo embedded on PDF book labels.
+     */
+    private function resolveLabelLogoUri(): ?string
+    {
+        $logoPath = trim((string) ($this->brandingService->get()['logo_path'] ?? ''));
+
+        if ($logoPath !== '' && Storage::disk('public')->exists($logoPath)) {
+            $contents = Storage::disk('public')->get($logoPath);
+            if ($contents !== null && $contents !== '') {
+                $ext = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
+                $mime = match ($ext) {
+                    'jpg', 'jpeg' => 'image/jpeg',
+                    'webp' => 'image/webp',
+                    'svg' => 'image/svg+xml',
+                    default => 'image/png',
+                };
+
+                return 'data:'.$mime.';base64,'.base64_encode($contents);
+            }
+        }
+
+        $fallbackPath = public_path('images/logo-alazhar.png');
+        if (is_file($fallbackPath)) {
+            return 'data:image/png;base64,'.base64_encode((string) file_get_contents($fallbackPath));
+        }
+
+        return null;
     }
 }

@@ -132,6 +132,47 @@
                         <option value="whatsapp" @selected(old('notification_channel', $settings['notification_channel']) === 'whatsapp')>WhatsApp Gateway</option>
                     </select>
                 </div>
+
+                <div>
+                    <x-input-label for="due_reminder_days" value="Pengingat Jatuh Tempo (H-berapa hari)" />
+                    <x-text-input id="due_reminder_days" name="due_reminder_days" type="number" min="1" max="7" class="mt-1 block w-full" :value="old('due_reminder_days', $settings['due_reminder_days'] ?? 2)" required />
+                    <p class="mt-1 text-[11px] text-slate-500">Default: 2 (kirim pengingat H-2 sebelum jatuh tempo).</p>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+                <div>
+                    <h3 class="text-sm font-semibold text-emerald-900">Integrasi WhatsApp Gateway (Otomatis)</h3>
+                    <p class="text-xs text-emerald-800/80">
+                        Isi URL &amp; API Token (mis. Fonnte / Wablas) lalu pilih Kanal Notifikasi Utama = <strong>WhatsApp Gateway</strong> untuk pengiriman otomatis setiap pukul 08:00. Tombol <strong>Kirim WA manual (wa.me)</strong> di Dashboard &amp; Daftar Pinjaman tetap bisa dipakai kapan saja tanpa token.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <x-input-label for="whatsapp_gateway_url" value="URL Endpoint WhatsApp Gateway" />
+                        <x-text-input
+                            id="whatsapp_gateway_url"
+                            name="whatsapp_gateway_url"
+                            type="url"
+                            class="mt-1 block w-full bg-white text-sm"
+                            :value="old('whatsapp_gateway_url', $settings['whatsapp_gateway_url'] ?? 'https://api.fonnte.com/send')"
+                            placeholder="https://api.fonnte.com/send"
+                        />
+                    </div>
+                    <div>
+                        <x-input-label for="whatsapp_api_token" value="API Token WhatsApp Gateway" />
+                        <x-text-input
+                            id="whatsapp_api_token"
+                            name="whatsapp_api_token"
+                            type="password"
+                            autocomplete="new-password"
+                            class="mt-1 block w-full bg-white text-sm"
+                            :value="old('whatsapp_api_token', $settings['whatsapp_api_token'] ?? '')"
+                            placeholder="Tempel API Token dari Fonnte / gateway..."
+                        />
+                    </div>
+                </div>
             </div>
 
             <div class="flex items-center gap-2 pt-1">

@@ -58,9 +58,21 @@
                     <dt class="text-xs text-slate-500">Email / Telepon</dt>
                     <dd class="font-medium">{{ $member->email ?: '-' }} / {{ $member->phone ?: '-' }}</dd>
                 </div>
+                @php
+                    $memberTypePrefix = $member->memberType?->resolvedCodePrefix();
+                    $memberTypeLower = mb_strtolower((string) ($member->memberType?->name ?? ''));
+                    $isStaffMemberType = in_array($memberTypePrefix, ['GR', 'KR'], true)
+                        || str_contains($memberTypeLower, 'guru')
+                        || str_contains($memberTypeLower, 'karyawan');
+                @endphp
                 <div>
-                    <dt class="text-xs text-slate-500">Kelas / Tahun Ajaran</dt>
-                    <dd class="font-medium">{{ $member->class_name ?: '-' }} {{ $member->academic_year ? "({$member->academic_year})" : '' }}</dd>
+                    <dt class="text-xs text-slate-500">{{ $isStaffMemberType ? 'Jabatan' : 'Kelas / Tahun Ajaran' }}</dt>
+                    <dd class="font-medium">
+                        {{ $member->class_name ?: '-' }}
+                        @if (! $isStaffMemberType && $member->academic_year)
+                            ({{ $member->academic_year }})
+                        @endif
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-xs text-slate-500">Alamat</dt>

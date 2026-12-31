@@ -101,7 +101,7 @@ class BrandingService
 
             $logoPath = trim((string) ($stored['library_logo_path'] ?? $defaults['library_logo_path'] ?? ''));
             $logoDataUri = $this->buildLogoDataUri($logoPath);
-            $logoUrl = $logoDataUri !== null ? route('branding.logo', ['v' => md5($logoPath)]) : null;
+            $logoUrl = $logoDataUri !== null ? route('branding.logo', ['v' => md5($logoPath)], false) : null;
 
             return [
                 'name' => $name,

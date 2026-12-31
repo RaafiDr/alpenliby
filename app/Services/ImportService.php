@@ -204,7 +204,7 @@ class ImportService
     }
 
     /**
-     * Validate a book import row.
+     * Validate a book import row (supports both Buku Induk 15-column template and legacy headings).
      *
      * @param  array<string, string>  $data
      * @param  array<string, mixed>  $context
@@ -214,8 +214,9 @@ class ImportService
     {
         $errors = [];
 
-        if (($data['judul'] ?? '') === '') {
-            $errors[] = 'Kolom judul wajib diisi.';
+        $title = $data['judul_buku'] ?? $data['judul'] ?? '';
+        if ($title === '') {
+            $errors[] = 'Kolom JUDUL BUKU wajib diisi.';
         }
 
         if (($data['kategori'] ?? '') !== '' && ! $context['categories']->has(mb_strtolower($data['kategori']))) {
@@ -226,18 +227,24 @@ class ImportService
             $errors[] = "Rak \"{$data['rak']}\" tidak ditemukan.";
         }
 
-        $copies = $data['jumlah_eksemplar'] ?? '';
-
+        $copies = $data['jumlah'] ?? $data['jumlah_eksemplar'] ?? '';
         if ($copies !== '' && (! ctype_digit($copies) || (int) $copies < 1)) {
-            $errors[] = 'Jumlah eksemplar harus bilangan bulat minimal 1.';
+            $errors[] = 'Kolom JUMLAH harus bilangan bulat minimal 1.';
         }
 
-        if (($data['harga'] ?? '') !== '' && ! is_numeric($data['harga'])) {
-            $errors[] = 'Harga harus berupa angka.';
+        $rawPrice = $data['harga'] ?? '';
+        if ($rawPrice !== '' && $this->parsePrice($rawPrice) === null) {
+            $errors[] = 'Kolom HARGA harus berupa angka (mis. 105000 atau Rp105,000).';
         }
 
-        if (($data['tahun'] ?? '') !== '' && (! ctype_digit($data['tahun']) || strlen($data['tahun']) !== 4)) {
-            $errors[] = 'Tahun harus 4 digit angka.';
+        $year = $data['tahun_terbit'] ?? $data['tahun'] ?? '';
+        if ($year !== '' && (! ctype_digit($year) || strlen($year) !== 4)) {
+            $errors[] = 'Kolom TAHUN TERBIT harus 4 digit angka.';
+        }
+
+        $rawDate = $data['hari_tanggal'] ?? $data['tanggal_masuk'] ?? '';
+        if ($rawDate !== '' && $this->parseDate($rawDate) === null) {
+            $errors[] = 'Format HARI/TANGGAL tidak dikenali (contoh: Kamis, 01 Januari 2026 atau 2026-01-01).';
         }
 
         return $errors;
@@ -372,7 +379,7 @@ class ImportService
             ?? $joinedAt->copy()->addMonths($memberType->membership_months);
 
         Member::query()->create([
-            'member_code' => $this->codeGenerator->generateMemberCode($joinedAt->year),
+            'member_code' => $this->codeGenerator->generateMemberCode($joinedAt->year, $memberType),
             'qr_token' => $this->codeGenerator->generateQrToken(),
             'member_type_id' => $memberType->id,
             'name' => $data['nama'],
@@ -397,26 +404,44 @@ class ImportService
      */
     private function importBookRow(array $data, User $actor): void
     {
-        $category = ($data['kategori'] ?? '') !== ''
-            ? Category::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($data['kategori'])])->first()
-            : null;
+        $categoryName = $data['kategori'] ?? '';
+        $description = $this->nullable($data['deskripsi'] ?? null);
+
+        $category = $categoryName !== ''
+            ? Category::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($categoryName)])->first()
+            : ($description !== null
+                ? Category::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($description)])->first()
+                : null);
 
         $shelf = ($data['rak'] ?? '') !== ''
             ? Shelf::query()->whereRaw('LOWER(code) = ?', [mb_strtolower($data['rak'])])->first()
             : null;
 
+        $entryDate = $this->parseDate($data['hari_tanggal'] ?? $data['tanggal_masuk'] ?? null);
+        $entryMonth = $this->nullable($data['bulan'] ?? null)
+            ?? ($entryDate !== null ? $entryDate->locale('id')->translatedFormat('F') : null);
+        $year = $data['tahun_terbit'] ?? $data['tahun'] ?? '';
+        $price = $this->parsePrice($data['harga'] ?? null);
+
         $book = Book::query()->create([
+            'inventory_number' => $this->nullable($data['no_induk'] ?? null),
+            'entry_date' => $entryDate?->toDateString(),
             'isbn' => $this->nullable($data['isbn'] ?? null),
-            'title' => $data['judul'],
+            'title' => $data['judul_buku'] ?? $data['judul'],
             'author' => $this->nullable($data['pengarang'] ?? null),
+            'publish_city' => $this->nullable($data['kota_terbit'] ?? null),
             'publisher' => $this->nullable($data['penerbit'] ?? null),
-            'year' => ($data['tahun'] ?? '') !== '' ? (int) $data['tahun'] : null,
+            'year' => $year !== '' ? (int) $year : null,
             'category_id' => $category?->id,
-            'call_number' => $this->nullable($data['nomor_panggil'] ?? null),
-            'price' => ($data['harga'] ?? '') !== '' ? (float) $data['harga'] : null,
+            'call_number' => $this->nullable($data['no_klasifikasi'] ?? $data['nomor_panggil'] ?? null),
+            'source' => $this->nullable($data['sumber'] ?? null),
+            'price' => $price,
+            'entry_month' => $entryMonth,
+            'description' => $description,
         ]);
 
-        $copies = ($data['jumlah_eksemplar'] ?? '') !== '' ? (int) $data['jumlah_eksemplar'] : 1;
+        $copiesRaw = $data['jumlah'] ?? $data['jumlah_eksemplar'] ?? '';
+        $copies = $copiesRaw !== '' ? (int) $copiesRaw : 1;
 
         for ($i = 0; $i < $copies; $i++) {
             $copy = BookCopy::query()->create([
@@ -579,10 +604,67 @@ class ImportService
         }
 
         try {
-            return Carbon::parse($trimmed)->startOfDay();
+            return Carbon::parse($this->normalizeIndonesianDate($trimmed))->startOfDay();
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Translate Indonesian weekday/month names into English for Carbon parsing.
+     */
+    private function normalizeIndonesianDate(string $value): string
+    {
+        $cleaned = preg_replace('/^(senin|selasa|rabu|kamis|jumat|jum\'at|sabtu|minggu)\s*,?\s*/iu', '', $value) ?? $value;
+
+        $months = [
+            'januari' => 'January',
+            'februari' => 'February',
+            'maret' => 'March',
+            'april' => 'April',
+            'mei' => 'May',
+            'juni' => 'June',
+            'juli' => 'July',
+            'agustus' => 'August',
+            'september' => 'September',
+            'oktober' => 'October',
+            'november' => 'November',
+            'desember' => 'December',
+        ];
+
+        return str_ireplace(array_keys($months), array_values($months), trim($cleaned));
+    }
+
+    /**
+     * Parse numeric or Rupiah-formatted price strings (e.g. "Rp105,000" or "Rp 105.000").
+     */
+    private function parsePrice(mixed $value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) $value);
+        if ($trimmed === '' || $trimmed === '-') {
+            return null;
+        }
+
+        if (is_numeric($trimmed)) {
+            return (float) $trimmed;
+        }
+
+        $cleaned = preg_replace('/^rp\.?\s*/i', '', $trimmed) ?? $trimmed;
+        $cleaned = str_replace(' ', '', $cleaned);
+
+        if (preg_match('/^\d{1,3}([.,]\d{3})+$/', $cleaned) === 1) {
+            $cleaned = str_replace(['.', ','], '', $cleaned);
+        } elseif (preg_match('/^\d+,\d{1,2}$/', $cleaned) === 1) {
+            $cleaned = str_replace(',', '.', $cleaned);
+        } else {
+            $cleaned = str_replace(',', '', $cleaned);
+        }
+
+        return is_numeric($cleaned) ? (float) $cleaned : null;
     }
 
     /**

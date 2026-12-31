@@ -95,20 +95,26 @@ test('students can self check in by selecting name or scanning qr token and are 
     expect(Visit::query()->where('member_id', $member->id)->count())->toBe(1);
 });
 
-test('non-member guests can self check in on the visit kiosk and invalid names fail validation', function (): void {
+test('non-member guests can self check in with institution, position, and manual purpose note', function (): void {
     $this->post(route('kiosk.visits.guest'), [
-        'visitor_name' => 'Orang Tua Wali',
-        'purpose' => VisitPurpose::Lainnya->value,
+        'visitor_name' => 'Budi Santoso',
+        'guest_institution' => 'Dinas Pendidikan',
+        'guest_position' => 'Pengawas Sekolah',
+        'purpose_note' => 'Monitoring perpustakaan dan koordinasi literasi',
     ])->assertRedirect(route('kiosk.visits.index'));
 
-    $guestVisit = Visit::query()->where('visitor_name', 'Orang Tua Wali')->first();
+    $guestVisit = Visit::query()->where('visitor_name', 'Budi Santoso')->first();
     expect($guestVisit)->not->toBeNull()
-        ->and($guestVisit->recorded_by)->toBeNull();
+        ->and($guestVisit->recorded_by)->toBeNull()
+        ->and($guestVisit->guest_institution)->toBe('Dinas Pendidikan')
+        ->and($guestVisit->guest_position)->toBe('Pengawas Sekolah')
+        ->and($guestVisit->purpose_note)->toBe('Monitoring perpustakaan dan koordinasi literasi')
+        ->and($guestVisit->displayPurpose())->toBe('Monitoring perpustakaan dan koordinasi literasi');
 
     $this->from(route('kiosk.visits.index'))
         ->post(route('kiosk.visits.store'), [
             'code' => 'Nama Tidak Ada',
-            'purpose' => VisitPurpose::Baca->value,
+            'purpose' => VisitPurpose::Belajar->value,
         ])
         ->assertSessionHasErrors('code');
 });
