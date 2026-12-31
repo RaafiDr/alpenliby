@@ -1,58 +1,188 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<div align="center">
+
+# 📚 Alpenliby
+
+**Sistem Informasi Manajemen Perpustakaan Modern Berbasis Web & PWA**
+
+[![Laravel](https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Alpine.js](https://img.shields.io/badge/Alpine.js-3.x-8BC0D0?style=for-the-badge&logo=alpine.js&logoColor=black)](https://alpinejs.dev)
+[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev)
+[![PWA](https://img.shields.io/badge/PWA-Ready-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+[![Pest](https://img.shields.io/badge/Tested_with-Pest_5-22C55E?style=for-the-badge&logo=php&logoColor=white)](https://pestphp.com)
+[![License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 <p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+  Solusi perpustakaan terpadu untuk sekolah dan instansi — mencakup katalog publik (OPAC), sirkulasi peminjaman berbasis QR, buku induk, cetak kartu &amp; label siap cetak (CR80 &amp; F4), kiosk buku tamu, portal anggota mandiri, hingga dukungan Progressive Web App (PWA).
 </p>
 
-## About Laravel
+[Fitur Utama](#-fitur-utama) •
+[Hak Akses](#-hak-akses-pengguna) •
+[Tech Stack](#-tech-stack) •
+[Instalasi](#-panduan-instalasi) •
+[Otomasi](#-otomasi--scheduler) •
+[Pengujian](#-pengujian)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+</div>
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## ✨ Fitur Utama
 
-## Learning Laravel
+### 🔎 Katalog Publik (OPAC) & Pencarian Modern
+- **Tampilan Koleksi & Hasil Pencarian OPAC** — Koleksi ditampilkan dalam grid sampul modern, sedangkan pencarian menampilkan daftar bergaya OPAC lengkap dengan *breadcrumb*, highlight kata kunci pencarian, waktu pencarian, jenis buku, kreator, penerbitan, nomor panggil, dan status ketersediaan real-time.
+- **Filter & Quick View** — Filter berdasarkan kategori, tab *Buku Baru (New Arrivals)*, fitur *tampung* (bookmark lokal), dan modal detail buku instan.
+- **Halaman Verifikasi QR Publik** — Pemindaian QR pada label buku (`/c/{qr_token}`) dan kartu anggota (`/m/{qr_token}`) menampilkan status secara aman tanpa mengekspos data sensitif ke pengunjung umum.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 🔄 Sirkulasi & Layanan Peminjaman
+- **Peminjaman & Pengembalian Cepat** — Mendukung pemindaian QR melalui kamera perangkat (`html5-qrcode`) maupun scanner eksternal.
+- **Perpanjangan & Peminjaman Kolektif** — Mendukung perpanjangan pinjaman, peminjaman rombongan/grup, serta reservasi buku berbasis antrean **FIFO** saat seluruh eksemplar sedang dipinjam.
+- **Denda, Hari Libur & Sanksi Otomatis** — Perhitungan jatuh tempo dan denda menghormati jam operasional perpustakaan serta kalender hari libur, lengkap dengan pembayaran/pembebasan denda dan sanksi otomatis.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 📖 Manajemen Koleksi, Eksemplar & Buku Induk
+- **Multi-Eksemplar & Riwayat Pergerakan** — Setiap judul buku dapat memiliki banyak eksemplar fisik dengan rak, status, kondisi, dan kartu riwayat perpindahan rak/perbaikan.
+- **Buku Induk & Ekspor Excel** — Pencatatan kolom buku induk dan ekspor daftar koleksi ke format Excel.
+- **Cetak Label Buku Siap Pakai** — Cetak label QR eksemplar per buku, satuan, maupun tata letak massal ukuran **F4** dalam format PDF.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 🪪 Keanggotaan & Kiosk Kunjungan
+- **Jenis Anggota & Prefix Kode Otomatis** — Pengaturan jenis anggota (siswa, guru, dll.), aturan kuota pinjaman, masa berlaku, foto anggota, serta rotasi token QR.
+- **Cetak Kartu Anggota (CR80 & F4)** — Kartu anggota PDF ukuran standar **CR80** (depan-belakang dengan QR Code besar & tajam) serta cetak massal ukuran **F4**.
+- **Promosi / Kenaikan Kelas Massal** — Pembaruan kelas anggota secara massal lengkap dengan fitur *undo*.
+- **Kiosk Buku Tamu (`/kunjungan`)** — Pencatatan kunjungan mandiri untuk anggota (scan QR / cari nama) maupun pengunjung tamu dengan detail keperluan.
 
-## Agentic Development
+### 📊 Portal Anggota, Laporan & Kustomisasi
+- **Portal Anggota (`/portal`)** — Anggota dapat memantau pinjaman aktif, memperpanjang pinjaman mandiri, membuat/membatalkan reservasi, mengajukan usulan pengadaan buku, dan menampilkan **Kartu Anggota Digital (QR)**.
+- **Stock Opname, Import/Export & Laporan** — Stock opname berbasis scan, import data Excel dengan preview & laporan baris gagal, ekspor data, serta laporan perpustakaan dalam format **PDF & Excel**.
+- **Kustomisasi Branding & Backup** — Ubah nama perpustakaan, subjudul, alamat, telepon, logo kustom, dan warna tema dari panel admin, dilengkapi fitur *readiness check* dan *backup/restore* database.
+- **Progressive Web App (PWA)** — Dapat diinstal di perangkat desktop/mobile dengan *service worker* dan halaman offline khusus.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+---
+
+## 👥 Hak Akses Pengguna
+
+| Peran | Akses Utama |
+| :--- | :--- |
+| **Pengunjung Publik** | Katalog OPAC, pencarian buku, Kiosk Kunjungan, halaman verifikasi QR publik |
+| **Anggota** | Portal anggota, kartu digital QR, pemantauan & perpanjangan pinjaman, reservasi buku, usulan pengadaan |
+| **Petugas** | Manajemen buku & eksemplar, anggota, sirkulasi, pengembalian, denda, reservasi, sanksi, kunjungan, stock opname, import/export, laporan |
+| **Admin** | Seluruh akses Petugas ditambah manajemen pengguna, pengaturan branding & kebijakan perpustakaan, jam operasional, hari libur, serta backup & kesiapan sistem |
+
+---
+
+## 🛠️ Tech Stack
+
+| Lapisan | Teknologi |
+| :--- | :--- |
+| **Backend** | PHP 8.3+, Laravel 13, Laravel Breeze |
+| **Frontend** | Blade, Tailwind CSS v3, Alpine.js, Vite 8 |
+| **PDF & Dokumen** | `barryvdh/laravel-dompdf` (Kartu CR80/F4, Label Buku, Struk Pinjaman, Laporan) |
+| **Excel** | `maatwebsite/excel` (Import/Export data & Buku Induk) |
+| **QR & Scanner** | `simplesoftwareio/simple-qrcode`, `html5-qrcode` |
+| **PWA** | `vite-plugin-pwa`, Workbox |
+| **Testing & Style** | Pest 5, Laravel Pint |
+
+---
+
+## 🚀 Panduan Instalasi
+
+### Prasyarat
+- **PHP >= 8.3** (dengan ekstensi `pdo_mysql` / `pdo_sqlite`, `gd`, `zip`, `fileinfo`, `mbstring`)
+- **Composer**
+- **Node.js >= 20** & **NPM**
+- **MySQL / MariaDB** (atau SQLite untuk pengembangan cepat)
+
+### Langkah Instalasi
 
 ```bash
-composer require laravel/boost --dev
+# 1. Clone repository
+git clone https://github.com/RaafiDr/alpenliby.git
+cd alpenliby
 
-php artisan boost:install
+# 2. Install dependensi PHP & JavaScript
+composer install
+npm install
+
+# 3. Salin konfigurasi environment & buat application key
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Buka file `.env` dan sesuaikan koneksi database Anda (`DB_CONNECTION`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), lalu lanjutkan:
 
-## Contributing
+```bash
+# 4. Jalankan migrasi database & buat symlink storage
+php artisan migrate
+php artisan storage:link
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 5. Build aset frontend (atau jalankan dev server)
+npm run build
+```
 
-## Code of Conduct
+Untuk menjalankan server pengembangan lokal secara bersamaan (Laravel server, queue listener, dan Vite):
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+composer run dev
+```
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## ⏱️ Otomasi & Scheduler
 
-## License
+Alpenliby dilengkapi perintah Artisan terjadwal untuk operasional harian (pengingat jatuh tempo, notifikasi keterlambatan, kedaluwarsa reservasi, sanksi otomatis, penonaktifan anggota kedaluwarsa, pengingat impor hari libur, dan backup database).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Pada server produksi, tambahkan cron job standar Laravel berikut agar seluruh jadwal berjalan otomatis:
+
+```cron
+* * * * * cd /path-to-alpenliby && php artisan schedule:run >> /dev/null 2>&1
+```
+
+---
+
+## 🧪 Pengujian
+
+Jalankan seluruh test suite menggunakan **Pest**:
+
+```bash
+php artisan test
+```
+
+Atau jalankan file pengujian tertentu:
+
+```bash
+vendor/bin/pest tests/Feature/CatalogSearchViewTest.php
+```
+
+---
+
+## 📂 Struktur Direktori Utama
+
+```text
+alpenliby/
+├── app/
+│   ├── Console/Commands/   # Command backup, restore, notifikasi, sanksi, & simulasi
+│   ├── Enums/              # Enum status eksemplar, denda, peran, kunjungan, dll.
+│   ├── Exports/            # Ekspor Excel data perpustakaan & Buku Induk
+│   ├── Http/Controllers/   # Controller Admin, Portal Anggota, Katalog Publik, & Kiosk
+│   ├── Models/             # Model Eloquent (Book, BookCopy, Member, Loan, Visit, dll.)
+│   └── Services/           # Layanan bisnis (Branding, CodeGenerator, Import/Export, Sirkulasi)
+├── database/migrations/    # Skema database & migrasi
+├── resources/views/
+│   ├── admin/              # Panel admin & petugas
+│   ├── components/         # Komponen Blade reusable (OPAC search, scanner, PWA, dll.)
+│   ├── kiosk/              # Tampilan kiosk kunjungan
+│   ├── pdf/                # Template PDF (kartu CR80/F4, label buku, struk, laporan)
+│   ├── portal/             # Portal mandiri anggota
+│   └── public/             # Katalog publik & halaman QR publik
+└── tests/                  # Feature & Unit tests berbasis Pest
+```
+
+---
+
+## 📄 Lisensi
+
+Proyek ini dirilis di bawah lisensi [MIT](https://opensource.org/licenses/MIT).
+
+<div align="center">
+  <sub>Dibangun dengan Laravel untuk mendukung digitalisasi manajemen perpustakaan.</sub>
+</div>
